@@ -2,6 +2,7 @@ import type { Kit } from './kit'
 import { buildLot } from './avenue-buildings'
 
 import { width } from './district-grid'
+import type { Destination } from './boulevard'
 
 const block = width / 3,
   lane = 3.5,
@@ -24,12 +25,23 @@ function light(k: Kit, x: number, z: number) {
 
 function parked(k: Kit, x: number, z: number) {
   const colour = enamel[Math.floor(k.rnd() * enamel.length)]
+  const hardtop = Math.sin(x + z) > 0
+  const trim = hardtop ? paper : colour
+  k.box(x, 0.061, z, 3.79, 0.063, 1.58, '#342f43')
   k.box(x, 0.53, z, 3.94, 0.59, 1.61, colour)
-  k.box(x - 0.19, 1, z, 2.3, 0.51, 1.47, dark)
-  k.box(x - 0.15, 1.3, z, 1.95, 0.11, 1.55, colour)
-  k.box(x - 0.34, 1.03, z, 0.115, 0.5, 1.49, colour)
+  k.box(x - 0.12, 1.038, z, 1.94, 0.463, 1.4, '#37536a')
+  k.box(x - 0.15, 1.3, z, 1.95, 0.11, 1.45, trim)
+  k.box(x - 0.34, 1.03, z, 0.093, 0.5, 1.49, trim)
+  k.box(x, 0.811, z, 3.89, 0.044, 1.64, paper)
   for (const sx of [-1, 1]) {
-    k.box(x + sx * 1.21, 0.28, z, 0.57, 0.55, 1.68, '#302734')
+    const wheel = x + sx * 1.241
+    k.cyl(wheel, 0.305, z, 0.306, 0.306, 1.717, '#282737', 10, 0, Math.PI / 2)
+    k.cyl(wheel, 0.305, z, 0.168, 0.168, 1.739, '#b4b8b9', 10, 0, Math.PI / 2)
+    k.box(x + sx * 1.98, 0.356, z, 0.102, 0.127, 1.65, '#d5c8b0')
+    k.box(x + sx * 1.979, 0.56, z, 0.074, 0.214, 0.658, sx < 0 ? '#dc9c42' : dark)
+    k.box(x - 0.12 + sx * 1.015, 1.019, z, 0.281, 0.57, 1.4, '#37536a', 0, 0, sx * 0.57)
+    k.box(x - 0.12 + sx * 0.91, 1.057, z, 0.074, 0.548, 1.442, trim, 0, 0, sx * 0.57)
+    k.box(x + 0.674, 0.936, z + sx * 0.81, 0.194, 0.129, 0.213, colour)
     for (const sz of [-1, 1])
       k.box(x + sx * 1.98, 0.59, z + sz * 0.54, 0.08, 0.22, 0.37, sx < 0 ? '#c82f44' : paper)
   }
@@ -164,7 +176,7 @@ function pocket(k: Kit, x: number, z: number, w: number, d: number, theme: numbe
   }
 }
 
-export function buildStreets(k: Kit, coastal: boolean, variant: number): void {
+export function buildStreets(k: Kit, coastal: boolean, variant: number, district?: Destination): void {
   streets(k, coastal, variant)
   const rows = coastal
     ? [
@@ -202,6 +214,9 @@ export function buildStreets(k: Kit, coastal: boolean, variant: number): void {
         k.box(x, 0.13, s * 5.08, span, 0.08, 0.16, curb)
         for (let i = 3; i < span; i += 3) k.box(left + i, 0.125, s * 6.82, 0.022, 0.01, 3.35, '#c5787b')
       }
+      // Leave the raised pavement, markings and moving traffic intact on special blocks.
+      if (district === 'neon' && (to === -5 || (from === 5 && col !== 0))) continue
+      if (district === 'downtown' && (from === 8 || from === 40 || (from === 72 && col !== 0))) continue
       const start = left + (col === 0 ? 0.75 : 1.59)
       const end = right - (col === 2 ? 0.75 : 1.59)
       const split = (start + end) / 2 + (col === 1 ? 0 : (k.rnd() - 0.5) * 1.88)

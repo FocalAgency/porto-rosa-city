@@ -4,7 +4,7 @@ import { shore } from './ocean.ts'
 export const gardenPath = (x: number) => -53 + 1.24 * Math.cos(x * 0.32) + 0.46 * Math.sin(x * 0.58)
 
 type Ground = (along: number, across: number) => [number, number, number]
-type Emit = (x: number, y: number, z: number, yaw: number, phase: number, outfit: number) => void
+type Emit = (x: number, y: number, z: number, yaw: number, phase: number, outfit: number, cycle: number) => void
 
 // Two lanes joined by semicircles. Map the loop onto each path so visitors
 // face the bend and return on the other side without teleporting.
@@ -26,7 +26,15 @@ function walk(start: number, end: number, radius: number, count: number, speed: 
       const [x, y, z] = point(distance)
       const [nextX, , nextZ] = point(distance + 0.025)
       const stride = Math.sin(speed * time * 5.35 + id * 3.81)
-      emit(x + offset, y + 0.03 * stride * stride, z, Math.atan2(z - nextZ, nextX - x), stride * 0.45, id)
+      emit(
+        x + offset,
+        y + 0.03 * stride * stride,
+        z,
+        Math.atan2(z - nextZ, nextX - x),
+        stride * 0.45,
+        id,
+        (speed * time) / 1.18 + id * 0.61,
+      )
     }
   }
 }
@@ -48,9 +56,9 @@ const landing = walk(29, 77, 0.42, 8, 1.09, (x, lane) => [x, 0.11, 108.92 + lane
 const palma = walk(-48.05, -40.85, 0.45, 1, 0.84, (x, lane) => [x, 21.95, -13.38 + lane])
 const promenade = walk(1, width - 1, 0.42, 12, 1.13, (x, lane) => [x, 0.026, -53 + lane])
 
-export function coastalWalkers(time: number, density: number, tiles: Tile[], emit: Emit) {
-  beach(time, density, emit, 0)
-  eastBeach(time, density, emit, 18)
+export function coastalWalkers(time: number, density: number, tiles: Tile[], emit: Emit, beachDensity = density) {
+  beach(time, beachDensity, emit, 0)
+  eastBeach(time, beachDensity, emit, 18)
   gardens(time, density, emit, 28)
   pier(time, density, emit, 38)
   landing(time, density, emit, 53)

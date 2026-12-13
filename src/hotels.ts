@@ -1,4 +1,5 @@
 import type { Kit } from './kit'
+import type { StreetHours } from './streetscape'
 
 const cream = '#fff3cf',
   porcelain = '#fff9ec',
@@ -37,6 +38,7 @@ class Frame {
     public x: number,
     public z: number,
     public yaw: number,
+    public hours?: StreetHours,
   ) {
     this.c = Math.cos(yaw)
     this.s = Math.sin(yaw)
@@ -45,7 +47,7 @@ class Frame {
     return [this.x + this.c * u + this.s * v, h + 0.12, this.z + this.c * v - this.s * u]
   }
   side(i: number) {
-    return new Frame(this.k, this.x, this.z, this.yaw + i * halfPi)
+    return new Frame(this.k, this.x, this.z, this.yaw + i * halfPi, this.hours)
   }
   box(u: number, h: number, v: number, w: number, t: number, d: number, col: string, tilt = 0, turn = 0) {
     this.k.box(...this.p(u, h, v), w, t, d, col, this.yaw + turn, tilt)
@@ -79,39 +81,244 @@ function rail(f: Frame, x: number, y: number, z: number, length: number, col = b
   for (let i = 0; i <= n; i++) f.box(x + length * (i / n - 0.5), y + h / 2, z, 0.045, h, 0.045, col)
   for (const dh of [0.46, 1]) f.box(x, y + h * dh, z, length + 0.06, 0.055, 0.055, col)
 }
-function guest(f: Frame, x: number, y: number, z: number, color: string, seated = false) {
-  const h = seated ? 0.45 : 0.81
-  for (const a of [-1, 1]) {
-    f.box(x + a * 0.104, y + h * 0.5, z, 0.146, h, 0.193, blue)
-    f.box(x + a * 0.104, y + 0.057, z + 0.054, 0.152, 0.105, 0.266, cream)
-  }
+const guestSchedule = {
+  social: 'terrace',
+  dance: 'party',
+  commuter: 'commute',
+  barista: 'coffee',
+  dj: 'party',
+  pool: 'pool',
+} as const
+
+function guest(
+  f: Frame,
+  x: number,
+  y: number,
+  z: number,
+  color: string,
+  seated = false,
+  activity: keyof typeof guestSchedule = 'social',
+) {
+  const h = seated ? 0.45 : 0.812
   const phase = f.x * 0.63 + z + x * 1.4 + y
+  const profile = Math.abs(Math.round(phase * 8.37)) % 4
+  const skin = ['#da8862', '#b96841', '#804135', '#ffb77e'][profile]
+  const hair = ['#523855', '#38243c', '#202137', '#874932'][profile]
+  const face = (u: number, height: number, v: number, w: number, t: number, d: number, col: string) =>
+    f.k.ball(...f.p(x + u, y + h + height, z + v), w, t, d, col)
+  const dj = activity === 'dj'
+  const dance = activity === 'dance' || dj
+  const shift = guestSchedule[activity]
+  const feet = f.p(x, y, z)
   f.k.motion(
-    f.p(x, y + h, z),
+    feet,
     (t, p) => {
-      p.rotation.y = 0.42 * Math.sin(phase + t * 0.73)
-      p.rotation.z = 0.084 * Math.sin(phase + t * 1.62)
+      const hours = f.hours
+      if (hours && (!hours.people || !hours[shift])) {
+        p.position.y = -80
+        return
+      }
+      if (dance) {
+        const groove = Math.sin(5.1 * t + phase)
+        p.rotation.z = 0.063 * groove
+        p.position.y = 0.035 * (1 + groove)
+      }
     },
     () => {
       for (const a of [-1, 1]) {
-        const shoulder: Pt = [x + a * 0.191, y + h + 0.51, z]
-        f.k.motion(
-          f.p(...shoulder),
-          (t, p) => {
-            const gesture = Math.max(0, Math.sin(phase + t * 0.82 + a * 1.8)) ** 4
-            const angle = gesture * (seated ? 0.8 : 1.67 + 0.32 * Math.cos(7 * t))
-            p.rotation.z = a * angle * f.c
-            p.rotation.x = a * angle * f.s
-          },
-          () => f.rod(shoulder, [x + a * 0.246, y + h + 0.061, z + 0.1], 0.075, '#de916e'),
-        )
+        const leg = x + a * 0.096
+        const step = seated ? 0.318 : a * 0.072
+        const knee: Pt = [leg, y + 0.416, z + (seated ? 0.346 : step)]
+        const heel: Pt = [leg + a * 0.026, y + 0.098, z + step]
+        f.rod([leg, y + h, z], knee, 0.092, blue)
+        f.rod(knee, heel, 0.077, profile % 2 ? skin : cool)
+        f.box(heel[0], y + 0.069, heel[2] + 0.046, 0.15, 0.104, 0.25, cream)
+        f.box(heel[0], y + 0.033, heel[2] + 0.046, 0.155, 0.044, 0.263, blue)
       }
-      f.box(x, y + h + 0.28, z, 0.4, 0.63, 0.3, color)
-      f.drum(x, y + h + 0.75, z, 0.163, 0.31, '#dc926b')
-      f.drum(x, y + h + 0.9, z, 0.18, 0.13, blue)
-      if (color === rose || color === lemon) f.drum(x, y + h + 0.958, z, 0.257, 0.069, cream)
+      f.k.motion(
+        f.p(x, y + h, z),
+        (t, p) => {
+          p.rotation.y = 0.32 * Math.sin(phase + t * (dance ? 3.28 : 0.73))
+          p.rotation.z = (dance ? 0.165 : 0.062) * Math.sin(phase + t * (dance ? 5.1 : 1.62))
+          p.rotation.x = 0.045 * Math.cos(phase + t * 1.7)
+        },
+        () => {
+          f.drum(x, y + h + 0.006, z, 0.177, 0.171, blue, 0.182)
+          f.drum(x, y + h + 0.31, z, 0.204, 0.52, color, 0.157)
+          f.drum(x, y + h + 0.089, z, 0.165, 0.038, cream)
+          face(0, 0.509, 0, 0.254, 0.116, 0.185, color)
+          f.drum(x, y + h + 0.616, z, 0.088, 0.13, skin)
+          face(0, 0.756, 0, 0.17, 0.204, 0.171, skin)
+          face(0, 0.853, -0.044, 0.189, 0.139, 0.175, hair)
+          if (profile === 1) face(0, 0.804, -0.174, 0.111, 0.135, 0.124, hair)
+          if (dj) {
+            for (const a of [-1, 1]) {
+              face(a * 0.177, 0.754, 0.011, 0.063, 0.107, 0.093, blue)
+              face(a * 0.222, 0.764, 0.024, 0.037, 0.071, 0.063, turquoise)
+            }
+            f.drum(x, y + h + 0.964, z, 0.142, 0.043, blue)
+          } else if (color === rose || color === lemon) {
+            f.drum(x, y + h + 0.912, z, 0.233, 0.039, cream)
+            f.drum(x, y + h + 0.973, z, 0.143, 0.107, cream, 0.161)
+            f.drum(x, y + h + 0.949, z, 0.163, 0.039, color)
+          }
+          for (const a of [-1, 1]) {
+            face(a * 0.066, 0.784, 0.148, 0.064, 0.046, 0.034, '#2a2940')
+            const shoulder: Pt = [x + a * 0.19, y + h + 0.5, z]
+            f.k.motion(
+              f.p(...shoulder),
+              (t, p) => {
+                if (dj || activity === 'barista') {
+                  const reach = (dj ? 1.047 : 0.753) + 0.25 * Math.cos(t * (dj ? 4.1 : 2.32) + a)
+                  p.rotation.x = -reach * f.c
+                  p.rotation.z = reach * f.s
+                } else {
+                  const gesture = Math.max(0, Math.sin(phase + t * 0.82 + a * 1.8)) ** 4
+                  const angle = dance
+                    ? 1.34 + 0.98 * Math.sin(phase + a + t * 5.1)
+                    : gesture * (seated ? 0.42 : 1.27 + 0.26 * Math.cos(7 * t))
+                  p.rotation.z = a * angle * f.c
+                  p.rotation.x = -a * angle * f.s
+                }
+              },
+              () => {
+                const elbow: Pt = [x + a * 0.264, y + h + 0.274, z + 0.045]
+                const hand: Pt = [x + a * 0.231, y + h + (seated ? 0.221 : 0.11), z + (seated ? 0.243 : 0.148)]
+                f.rod(shoulder, elbow, 0.073, color)
+                f.rod(elbow, hand, 0.062, skin)
+                f.k.ball(...f.p(...hand), 0.068, 0.086, 0.071, skin)
+              },
+            )
+          }
+        },
+      )
     },
   )
+}
+
+// Reuse the same articulated guests at the coffee window and in the two shelters.
+export function streetGuest(
+  k: Kit,
+  hours: StreetHours,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  barista = false,
+) {
+  guest(
+    new Frame(k, x, z, yaw, hours),
+    0,
+    y - 0.12,
+    0,
+    barista ? cream : rose,
+    !barista,
+    barista ? 'barista' : 'commuter',
+  )
+}
+// The corner of the rooftop doubles as a dance floor after the pool closes.
+function sunsetClub(f: Frame, y: number) {
+  const barY = y + 0.124
+  const deckX = 3.565,
+    deckZ = 7.266
+  for (let n = -8; n <= 8; n++)
+    f.box(deckX + n * 0.33, barY + 0.011, deckZ, 0.307, 0.035, 1.72, n % 2 ? '#d4825a' : '#d9905d')
+  for (const d of [-1, 1]) {
+    f.box(deckX, barY + 0.038, deckZ + 0.826 * d, 5.67, 0.036, 0.066, cream)
+    const post = deckX + d * 2.812
+    f.rod([post, barY, deckZ - 0.836], [post, barY + 2.59, deckZ - 0.836], 0.04, blue)
+    f.drum(post, barY + 0.133, deckZ - 0.836, 0.115, 0.286, lemon)
+  }
+  const wire = (i: number): Pt => [
+    deckX + (i - 6) * 0.469,
+    barY + 2.58 - 0.34 * Math.sin((i * Math.PI) / 12),
+    deckZ - 0.836,
+  ]
+  for (let i = 1; i <= 12; i++) {
+    f.rod(wire(i - 1), wire(i), 0.016, blue)
+    if (i < 12) {
+      const [x, h, z] = wire(i)
+      f.box(x, h - 0.071, z, 0.054, 0.146, 0.054, blue)
+      f.light(x, h - 0.183, z, 0.137, 0.134, 0.137, [lemon, porcelain, rose, turquoise][i % 4])
+    }
+  }
+  const stageX = 3.45
+  f.box(stageX, y + 0.681, 0.88, 2.552, 1.098, 0.727, blue)
+  f.box(stageX, y + 1.234, 0.88, 2.695, 0.078, 0.867, cream)
+  f.sign(stageX, y + 0.733, 1.253, 2.292, 0.651, 'ROSA  FM', cream, '#d52c76')
+  for (const a of [-1, 1]) {
+    const x = stageX + a * 0.763
+    f.drum(x, y + 1.298, 0.857, 0.324, 0.072, blue)
+    f.drum(x, y + 1.344, 0.857, 0.102, 0.048, rose)
+    f.rod([x + 0.274, y + 1.372, 0.575], [x + 0.101, y + 1.372, 0.928], 0.017, gold)
+    const speaker = stageX + a * 1.694
+    f.box(speaker, y + 0.86, 1, 0.64, 1.421, 0.56, blue)
+    for (const [h, r] of [
+      [0.575, 0.24],
+      [1.164, 0.153],
+    ]) {
+      f.k.cyl(...f.p(speaker, y + h, 1.294), r, r, 0.079, '#171939', 10, f.yaw, halfPi)
+      f.k.cyl(...f.p(speaker, y + h, 1.342), r * 0.47, r * 0.47, 0.041, cool, 10, f.yaw, halfPi)
+    }
+  }
+  // A small VU display follows the same pulse as the dancers.
+  for (let i = -5; i <= 5; i++) {
+    const u = stageX + 0.192 * i
+    f.k.motion(
+      f.p(u, y + 0.211, 1.255),
+      (t, p) => {
+        if (f.hours && !f.hours.party) p.position.y = -64
+        else p.scale.y = 0.52 + 0.43 * Math.sin(5.1 * t + i * 1.37)
+      },
+      () => f.light(u, y + 0.296, 1.255, 0.141, 0.17, 0.028, i % 3 ? turquoise : rose),
+    )
+  }
+  for (let n = -2; n <= 2; n++) {
+    f.box(stageX + 0.123 * n, y + 1.293, 0.897, 0.065, 0.046, 0.387, blue)
+    f.box(
+      stageX + 0.123 * n,
+      y + 1.337,
+      0.897 + 0.083 * Math.sin(n * 3.8),
+      0.076,
+      0.046,
+      0.06,
+      n % 2 ? turquoise : rose,
+    )
+  }
+  guest(f, stageX, barY, 0.268, lemon, false, 'dj')
+  for (let i = 0; i < 4; i++)
+    guest(
+      f,
+      1.681 + i * 1.27,
+      barY + 0.049,
+      deckZ + (i % 2 ? 0.254 : -0.245),
+      [jade, rose, lemon, porcelain][i],
+      false,
+      'dance',
+    )
+  // Low coral stools and brass toe rail at the cocktail window.
+  for (let i = 0; i < 5; i++) {
+    const x = -6.1 + i * 2.05
+    f.drum(x, y + 0.172, -1.18, 0.251, 0.101, blue)
+    f.drum(x, y + 0.492, -1.18, 0.06, 0.68, gold)
+    f.drum(x, y + 0.851, -1.18, 0.316, 0.137, coral)
+    f.drum(x, y + 0.812, -1.18, 0.331, 0.042, cream)
+  }
+  f.rod([-6.61, y + 0.445, -1.503], [3.64, y + 0.445, -1.503], 0.044, lemon)
+  for (let n = 0; n < 13; n++) {
+    const x = -6.52 + n * 0.782
+    f.box(x, y + 0.791, -1.659, 0.059, 1.142, 0.076, '#de8150')
+    f.drum(x, y + 1.717, -2.321, 0.058, 0.307, [rose, jade, turquoise][n % 3])
+    f.drum(x, y + 1.912, -2.321, 0.029, 0.097, lemon)
+  }
+  f.sign(-1.53, y + 2.69, -1.102, 5.455, 0.324, 'S U N S E T   C L U B', cream, blue)
+  // Vertical brass seams and floor indicator on the lift.
+  for (const a of [-1, 1]) {
+    f.box(6.87 + a * 0.352, y + 1.462, -1.073, 0.657, 1.825, 0.043, cool)
+    f.box(6.87 + a * 0.723, y + 1.461, -1.045, 0.042, 1.951, 0.084, lemon)
+    f.light(6.87 + a * 0.905, y + 1.897, -1.111, 0.122, 0.528, 0.093, cream)
+  }
+  f.box(6.87, y + 1.168, -1.036, 0.045, 1.978, 0.061, blue)
 }
 
 function poolDeck(f: Frame, y: number, w: number, d: number) {
@@ -159,6 +366,14 @@ function poolDeck(f: Frame, y: number, w: number, d: number) {
     f.rod([x, y + 1.1, v - 0.38], [x, y + 1.1, v + 0.44], 0.04, cream)
     f.rod([x, y + 0.19, v + 0.44], [x, y + 1.1, v + 0.44], 0.04, cream)
   }
+  // Small inset tiles and under-lip lights around the waterline.
+  for (const s of [-1, 1]) {
+    f.light(px, y + 0.281, pz + s * (pd * 0.5 + 0.294), pw + 0.356, 0.042, 0.044, turquoise)
+    for (let j = -13; j <= 13; j++)
+      f.box(px + j * 0.323, y + 0.451, pz + s * (pd * 0.5 + 0.146), 0.196, 0.015, 0.133, j % 2 ? turquoise : cool)
+    for (let j = -8; j <= 8; j++)
+      f.box(px + s * (pw * 0.5 + 0.146), y + 0.451, pz + j * 0.321, 0.133, 0.015, 0.196, j % 2 ? cool : turquoise)
+  }
   // Floating rings and a swimmer.
   for (const [x, z, col] of [
     [px + 0.9, pz - 0.8, lemon],
@@ -172,8 +387,12 @@ function poolDeck(f: Frame, y: number, w: number, d: number) {
         p.rotation.z = 0.079 * Math.cos(t * 1.81 + x)
       },
       () => {
-        f.drum(x, y + 0.48, z, 0.51, 0.2, col)
-        f.drum(x, y + 0.588, z, 0.29, 0.024, '#1ab6da')
+        const edge = (i: number): Pt => [
+          x + 0.385 * Math.sin((i * Math.PI) / 8),
+          y + 0.461,
+          z + 0.385 * Math.cos((i * Math.PI) / 8),
+        ]
+        for (let i = 0; i < 16; i++) f.rod(edge(i), edge(i + 1), 0.113, i % 4 === 0 ? porcelain : col)
       },
     )
   }
@@ -183,6 +402,10 @@ function poolDeck(f: Frame, y: number, w: number, d: number) {
   f.k.motion(
     f.p(sx, y + 0.41, sz),
     (t, p) => {
+      if (f.hours && !f.hours.pool) {
+        p.position.y = -68
+        return
+      }
       const a = t * 0.64
       const u = Math.sin(a) * pw * 0.163,
         v = -0.43 * Math.cos(a)
@@ -190,8 +413,11 @@ function poolDeck(f: Frame, y: number, w: number, d: number) {
       p.rotation.y = Math.atan2(pw * 0.163 * Math.cos(a), 0.43 * Math.sin(a))
     },
     () => {
-      f.drum(sx, y + 0.53, sz, 0.18, 0.31, '#a65f4a')
-      f.drum(sx, y + 0.68, sz, 0.186, 0.14, blue)
+      f.drum(sx, y + 0.524, sz, 0.118, 0.163, '#a65f4a')
+      f.k.ball(...f.p(sx, y + 0.594, sz), 0.166, 0.194, 0.173, '#b6694c')
+      f.drum(sx, y + 0.667, sz, 0.179, 0.072, blue)
+      f.k.ball(...f.p(sx, y + 0.69, sz - 0.023), 0.174, 0.099, 0.171, lemon)
+      for (const a of [-1, 1]) f.k.ball(...f.p(sx + a * 0.071, y + 0.612, sz + 0.159), 0.072, 0.053, 0.047, blue)
       for (const a of [-1, 1]) {
         const shoulder: Pt = [sx + 0.12 * a, y + 0.42, sz]
         f.k.motion(
@@ -218,7 +444,6 @@ function poolDeck(f: Frame, y: number, w: number, d: number) {
     for (const a of [-1, 1]) f.box(x, y + 0.115, z + a * 0.57, 0.72, 0.23, 0.11, gold)
   }
   for (const [x, z, col] of [
-    [right + 2.1, pz - 1.26, rose],
     [right + 5.32, pz + 1.42, lemon],
     [left + 2.06, 0.25, rose],
     [px + 1.45, 0.25, rose],
@@ -235,10 +460,14 @@ function poolDeck(f: Frame, y: number, w: number, d: number) {
     [w / 2 - 1, -0.83],
   ])
     f.plant(x, y, z)
-  guest(f, right + 2.61, y, pz + 1.39, rose)
-  guest(f, px + 2, y, 0.5, blue)
-  guest(f, left + 2.82, y, 0.72, lemon, true)
+  guest(f, right + 2.61, y + 0.114, pz + 1.39, rose, false, 'pool')
+  guest(f, px + 2.43, y + 0.114, 0.55, blue)
+  const stoolX = left + 2.94
+  f.drum(stoolX, y + 0.33, 0.46, 0.084, 0.465, blue)
+  f.drum(stoolX, y + 0.527, 0.46, 0.259, 0.105, coral)
+  guest(f, stoolX, y + 0.141, 0.46, lemon, true)
 
+  sunsetClub(f, y)
   // Rooftop bar and lift-house rising above the pink flank.
   f.box(0, y + 1.93, -0.32 * d, w - 0.14, 3.86, 0.35 * d, '#ff91bf')
   f.box(0, y + 3.94, -0.32 * d, w + 0.12, 0.18, 0.35 * d + 0.16, cream)
@@ -1154,8 +1383,9 @@ export function hotel(
   style: number,
   yaw: number,
   detail: number,
+  hours?: StreetHours,
 ): void {
-  const f = new Frame(k, x, z, yaw)
+  const f = new Frame(k, x, z, yaw, hours)
   const h = floors * 3.1,
     hero = detail === 2
   const [wall, , edge] = hotels[style]

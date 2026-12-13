@@ -1,4 +1,8 @@
+import { streetPeople } from './people.ts'
+import { Model } from './model.ts'
+import { trafficField } from './soundscape.ts'
 import * as THREE from 'three'
+import { crossing, crossingWalker, demandAt, signalAt, laneTiming } from './street.ts'
 import binary from './life.wasm?url'
 import { coastalWalkers } from './walks.ts'
 import { localTraffic, type Tile } from './district-grid.ts'
@@ -13,101 +17,6 @@ const ink = 0x22243c,
   gold = 0xffb500,
   chrome = 0xacc7dc
 const sides = [-1, 1]
-
-// One vertex-coloured geometry per model, shared by all its instances.
-class Model {
-  private xyz: number[] = []
-  private colors: number[] = []
-  private add(g: THREE.BufferGeometry, c: THREE.ColorRepresentation) {
-    const p = g.getAttribute('position'),
-      col = new THREE.Color(c)
-    for (let j = 0; j < (g.index?.count ?? p.count); j++) {
-      const i = g.index ? g.index.getX(j) : j
-      this.xyz.push(p.getX(i), p.getY(i), p.getZ(i))
-      this.colors.push(col.r, col.g, col.b)
-    }
-    g.dispose()
-  }
-  box(x: number, y: number, z: number, w: number, h: number, d: number, c: THREE.ColorRepresentation, angle = 0) {
-    this.add(new THREE.BoxGeometry(w, h, d).rotateZ(angle).translate(x, y, z), c)
-  }
-  ball(x: number, y: number, z: number, w: number, h: number, d: number, c: number) {
-    this.add(new THREE.IcosahedronGeometry(1, 0).scale(w, h, d).translate(x, y, z), c)
-  }
-  face(c: number, ...pts: Point[]) {
-    const col = new THREE.Color(c)
-    for (let i = 2; i < pts.length; i++)
-      for (const v of [pts[0], pts[i - 1], pts[i]]) {
-        this.xyz.push(...v)
-        this.colors.push(col.r, col.g, col.b)
-      }
-  }
-  rail(a: Point, b: Point, r: number, c: number) {
-    const start = new THREE.Vector3(...a),
-      end = new THREE.Vector3(...b)
-    const direction = end.clone().sub(start)
-    const rotation = new THREE.Quaternion().setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0),
-      direction.clone().normalize(),
-    )
-    const center = start.lerp(end, 0.5)
-    this.add(
-      new THREE.CylinderGeometry(r, r, direction.length(), 5, 1, true)
-        .applyQuaternion(rotation)
-        .translate(center.x, center.y, center.z),
-      c,
-    )
-  }
-  // Faceted shoulders catch a narrow line of sun on the bodywork.
-  panel(x: number, y: number, w: number, h: number, d: number, c: number, corner = 0.126) {
-    const ring = (y0: number, bevel: number): Point[] => {
-      const u = w * 0.5 - bevel,
-        v = d * 0.5 - bevel,
-        cut = corner - bevel * 0.5
-      return [
-        [u, v - cut],
-        [u, -v + cut],
-        [u - cut, -v],
-        [-u + cut, -v],
-        [-u, -v + cut],
-        [-u, v - cut],
-        [-u + cut, v],
-        [u - cut, v],
-      ].map(([a, b]) => [x + a, y + y0, b])
-    }
-    const bevel = Math.min(h * 0.35, corner * 0.6)
-    const foot = ring(0, 0),
-      band = ring(h - bevel, 0),
-      top = ring(h, bevel)
-    this.face(c, ...top)
-    for (let i = 0; i < 8; i++) {
-      const j = (i + 1) % 8
-      this.face(c, foot[i], foot[j], band[j], band[i])
-      this.face(c, band[i], band[j], top[j], top[i])
-    }
-  }
-  wheel(x: number, z: number, r: number) {
-    const side = Math.sign(z)
-    this.add(new THREE.CylinderGeometry(r, r, 0.23, 12).rotateX(Math.PI / 2).translate(x, r, z), ink)
-    this.add(
-      new THREE.CylinderGeometry(r * 0.58, r * 0.58, 0.04, 10)
-        .rotateX(Math.PI / 2)
-        .translate(x, r, z + 0.12 * side),
-      chrome,
-    )
-    this.add(
-      new THREE.CylinderGeometry(r * 0.3, r * 0.3, 0.05, 8).rotateX(Math.PI / 2).translate(x, r, z + 0.14 * side),
-      ivory,
-    )
-  }
-  build() {
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.xyz, 3))
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3))
-    g.computeVertexNormals()
-    return g
-  }
-}
 
 function sedan(paint: number, taxi = false, compact = false) {
   const m = new Model()
@@ -209,6 +118,196 @@ function sedan(paint: number, taxi = false, compact = false) {
           m.face(ink, [x, y, z], [x, y - 0.027, z], [x, y - 0.027, z - s * 0.036], [x, y, z - s * 0.036])
         }
   }
+  return m
+}
+
+// A finned open-top cruiser with a two-tone hood, chrome trim and a driver.
+function cruiser() {
+  const m = new Model()
+  const candy = 0xe9417d
+  m.panel(0, 0.28, 4.58, 0.57, 1.89, candy)
+  m.panel(0, 0.429, 4.63, 0.075, 1.95, chrome)
+  m.panel(0, 0.83, 4.47, 0.076, 1.81, ivory)
+  m.panel(-0.27, 0.88, 2.39, 0.066, 1.58, 0x9d3657)
+  m.box(1.58, 0.92, 0, 1.25, 0.14, 1.72, candy)
+  m.box(-1.84, 0.918, 0, 0.7, 0.091, 1.73, candy)
+  m.box(0.77, 1.16, 0, 0.046, 0.62, 1.69, glass, 0.51)
+  m.rail([0.62, 1.42, -0.87], [0.62, 1.42, 0.87], 0.039, chrome)
+  m.box(2.29, 0.725, 0, 0.089, 0.28, 0.889, ink)
+  for (let j = -3; j <= 3; j++) m.box(2.34, 0.725, j * 0.114, 0.04, 0.22, 0.04, chrome)
+  for (const s of sides) {
+    for (const a of sides) {
+      m.wheel(a * 1.405, 0.89 * s, 0.353)
+      m.box(a * 2.29, 0.405, 0, 0.144, 0.16, 1.762, chrome)
+    }
+    m.rail([0.62, 1.42, s * 0.84], [0.93, 0.91, s * 0.84], 0.036, chrome)
+    m.box(-0.17, 1.012, s * 0.418, 0.17, 0.49, 0.69, ivory, 0.16)
+    m.box(-1.16, 0.99, s * 0.418, 0.18, 0.36, 0.61, ivory, 0.18)
+    m.box(-1.51, 0.943, s * 0.858, 1.457, 0.165, 0.129, candy, -0.192)
+    m.box(-1.51, 1.025, s * 0.858, 1.457, 0.038, 0.136, chrome, -0.192)
+    m.box(-0.25, 0.74, s * 0.951, 3.795, 0.07, 0.026, ivory, -0.031)
+    m.ball(2.277, 0.752, s * 0.648, 0.087, 0.187, 0.214, chrome)
+  }
+  m.ball(0.026, 1.091, -0.41, 0.181, 0.25, 0.224, 0x16bdbe)
+  m.ball(0.043, 1.34, -0.41, 0.157, 0.174, 0.157, 0xbb674f)
+  m.ball(0.017, 1.456, -0.41, 0.168, 0.111, 0.167, ink)
+  m.rail([0.119, 1.212, -0.58], [0.39, 1.167, -0.51], 0.059, 0xbb674f)
+  return m
+}
+
+function surfCar() {
+  const m = sedan(0x28bcab, false, true)
+  for (const x of [-0.83, 0.26]) {
+    m.box(x, 1.625, 0, 0.148, 0.091, 1.54, ink)
+    for (const z of [-0.63, 0.63]) m.box(x, 1.569, z, 0.134, 0.119, 0.09, chrome)
+  }
+  for (const s of sides) {
+    const z = s * 0.345
+    m.panel(-0.18, 1.678, 3.015, 0.121, 0.613, s > 0 ? gold : coral, 0.26, z)
+    m.box(-0.164, 1.811, z, 2.723, 0.025, 0.086, ivory)
+    m.face(ink, [-1.43, 1.83, z], [-1.11, 1.83, z], [-1.513, 2.045, z])
+    m.box(-0.82, 1.766, z, 0.061, 0.193, 0.655, ink)
+    m.box(0.267, 1.766, z, 0.061, 0.193, 0.655, ink)
+  }
+  return m
+}
+
+// Held under the right arm, point up, with a pinstripe along the stringer.
+function surfboard() {
+  const m = new Model()
+  const bands = [-1, -0.78, -0.51, -0.07, 0.07, 0.51, 0.78, 1]
+  const colors = [0x25d4be, ivory, 0xff5668, gold, 0xff5668, ivory, 0x25d4be]
+  const point = (u: number, v: number): Point => [u, 0.885 + 0.27 * u + v * 0.263 * Math.sqrt(1 - u * u), 0.297]
+  for (let i = 0; i < 12; i++) {
+    const a = i / 6 - 1,
+      b = (i + 1) / 6 - 1
+    for (let n = 0; n < colors.length; n++) {
+      const y = bands[n],
+        h = bands[n + 1]
+      m.face(colors[n], point(a, y), point(a, h), point(b, h), point(b, y))
+    }
+  }
+  m.face(0x196584, point(-0.87, 0), point(-0.67, 0), [-0.86, 0.64, 0.47])
+  return m
+}
+
+function umbrella(fabric: number) {
+  const m = new Model()
+  m.rail([0.147, 1.017, 0.222], [0.051, 2.224, 0], 0.022, ink)
+  m.ball(0.051, 2.254, 0, 0.055, 0.076, 0.055, ink)
+  for (let i = 0; i < 12; i++) {
+    const point = (index: number, radius: number, y: number): Point => [
+      0.051 + radius * Math.cos((index * Math.PI) / 6),
+      y,
+      radius * Math.sin((index * Math.PI) / 6),
+    ]
+    const paint = i % 2 ? ivory : fabric
+    const a = point(i, 0.454, 2.113),
+      b = point(i + 1, 0.454, 2.113)
+    m.face(paint, [0.051, 2.236, 0], a, b)
+    m.face(paint, a, point(i, 0.711, 1.913), point(i + 1, 0.711, 1.913), b)
+  }
+  return m
+}
+
+function crossingMast() {
+  const m = new Model()
+  for (const d of sides) {
+    const x = 1.319 * d
+    m.rail([x, 0.08, 5.39 * d], [x, 5.42, 5.39 * d], 0.084, ink)
+    m.rail([x, 5.38, 5.39 * d], [x, 5.38, 1.65 * d], 0.071, ink)
+    m.rail([x, 4.68, 5.39 * d], [x, 5.38, 4.14 * d], 0.044, ink)
+    m.box(x, 0.517, d * 5.39, 0.25, 0.791, 0.25, ink)
+    m.box(x, 0.864, d * 5.39, 0.28, 0.105, 0.28, gold)
+    m.box(x, 4.708, d * 2.2, 0.273, 1.42, 0.611, gold)
+    m.box(x - d * 0.081, 4.708, d * 2.2, 0.232, 1.341, 0.523, ink)
+    m.box(x + d * 0.148, 4.708, d * 2.2, 0.031, 1.313, 0.502, ink)
+    for (let j = -1; j <= 1; j++) {
+      m.box(x - d * 0.302, 4.885 + j * 0.41, d * 2.2, 0.29, 0.047, 0.483, ink)
+      m.ball(x - d * 0.209, 4.693 + j * 0.41, d * 2.2, 0.091, 0.176, 0.176, 0x393553)
+    }
+    m.box(x, 2.07, d * 5.39, 0.614, 0.66, 0.35, gold)
+    m.box(x, 2.07, d * 5.39, 0.543, 0.59, 0.385, ink)
+    m.box(-d * 2.01, 0.042, d * 2.31, 0.264, 0.03, 4.4, ivory)
+  }
+  return m
+}
+
+function lenses(state: string) {
+  const m = new Model()
+  const [offset, color] = state === 'green' ? [-1, 0x2ff99c] : state === 'red' ? [1, 0xff2547] : [0, gold]
+  for (const d of sides) {
+    const x = 1.319 * d,
+      y = 4.693 + 0.41 * offset
+    m.ball(x - d * 0.266, y, d * 2.2, 0.131, 0.18, 0.18, color)
+    m.box(x + d * 0.168, y, d * 2.2, 0.041, 0.12, 0.354, color)
+  }
+  return m
+}
+
+function walkLight(walk: boolean) {
+  const m = new Model()
+  for (const d of sides) {
+    const x = d * 1.319,
+      z = d * 5.39
+    if (walk) {
+      m.ball(x, 2.235, z, 0.071, 0.071, 0.269, ivory)
+      m.box(x, 2.098, z, 0.071, 0.163, 0.42, ivory)
+      for (const s of sides) {
+        m.box(x + 0.06 * s, 1.97, z, 0.072, 0.19, 0.42, ivory, 0.54 * s)
+        m.box(x + 0.097 * s, 2.104, z, 0.131, 0.062, 0.42, ivory, -0.54)
+      }
+    } else {
+      m.box(x, 2.008, z, 0.243, 0.196, 0.42, 0xff4a31)
+      for (let i = -2; i < 2; i++) m.box(x + (i + 0.5) * 0.065, 2.16, z, 0.044, 0.131, 0.42, 0xff4a31)
+    }
+  }
+  return m
+}
+
+// A shared footprint on the road gives each car two converging beams.
+// Unlike per-car point lights this costs one draw call for the whole fleet.
+function lightPools(slots: number) {
+  const plane = new THREE.PlaneGeometry(5.8, 4.2).rotateX(-Math.PI / 2).translate(2.9, 0.072, 0)
+  const alpha = new Uint8Array(64 * 32 * 4)
+  for (let x = 0; x < 64; x++)
+    for (let y = 0; y < 32; y++) {
+      const u = (x + 0.5) / 64,
+        v = Math.abs((y + 0.5) / 16 - 1)
+      const beam = (v - 0.302) / (0.137 + 0.434 * u)
+      const strength = Math.exp(-beam * beam) * Math.min(1, u * 12) * (1 - u) ** 1.65
+      alpha.set([255, 255, 255, Math.round(strength * 255)], (y * 64 + x) * 4)
+    }
+  const map = new THREE.DataTexture(alpha, 64, 32)
+  map.magFilter = map.minFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  const glow = new THREE.MeshBasicMaterial({
+    map,
+    color: 0xffdfaa,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
+  const mesh = new THREE.InstancedMesh(plane, glow, slots)
+  mesh.frustumCulled = false
+  mesh.name = 'Headlight pools'
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+  return mesh
+}
+
+function brakeLights(length: number) {
+  const m = new Model()
+  for (const s of sides) {
+    const bus = length > 3
+    m.box(-length - 0.065, bus ? 0.89 : 0.742, (bus ? 0.835 : 0.626) * s, 0.076, 0.25, 0.402, 0xff092d)
+  }
+  m.box(-length - 0.06, 0.932, 0, 0.08, 0.084, 0.608, 0xff092d)
+  return m
+}
+
+function stripes() {
+  const m = new Model()
+  for (let i = 0; i < 10; i++) m.box(0, 0.03, -4.21 + 0.93 * i, 2.1, 0.026, 0.47, ivory)
   return m
 }
 
@@ -386,59 +485,6 @@ function vessel(sail: boolean, paint: number) {
   return m
 }
 
-function walker(top: number, skin: number, hat: boolean) {
-  const m = new Model()
-  // Small outfit differences remain readable at boulevard scale.
-  const hair = top === ivory ? 0x794429 : top === gold ? 0x7f3244 : ink
-  m.ball(0, 1.084, 0, 0.217, 0.372, 0.282, top)
-  m.panel(0, 0.855, 0.316, 0.087, 0.412, top, 0.054)
-  m.box(0, 1.39, 0, 0.172, 0.152, 0.201, skin)
-  for (const s of sides) {
-    m.ball(0, 1.252, s * 0.221, 0.109, 0.143, 0.106, top)
-    if (!hat && top !== blue) m.ball(0.166, 1.545, s * 0.068, 0.026, 0.029, 0.022, ink)
-    if (hat || top === blue) {
-      m.box(0.145, 1.574, 0.078 * s, 0.067, 0.066, 0.137, ink)
-      m.box(0.043, 1.583, 0.147 * s, 0.216, 0.037, 0.031, ink)
-    }
-  }
-  if (top === blue || top === ivory) {
-    m.box(-0.213, 1.109, 0, 0.173, 0.347, 0.332, top === ivory ? coral : gold)
-    m.box(-0.225, 1.146, 0, 0.183, 0.041, 0.339, ivory)
-    for (const s of sides) {
-      const z = 0.144 * s
-      m.rail([-0.212, 1.231, z], [-0.056, 1.397, z], 0.031, 0x7a5143)
-      m.rail([-0.056, 1.397, z], [0.119, 1.331, z], 0.031, 0x7a5143)
-      m.rail([0.119, 1.331, z], [0.164, 1.076, z], 0.031, 0x7a5143)
-      m.rail([0.164, 1.076, z], [-0.17, 1.044, z], 0.031, 0x7a5143)
-    }
-  }
-  if (top === gold) {
-    m.ball(-0.166, 1.589, 0, 0.133, 0.125, 0.123, hair)
-    m.ball(-0.179, 1.472, 0, 0.095, 0.137, 0.084, hair)
-  }
-  m.box(0, 0.798, 0, 0.309, 0.203, 0.397, ink)
-  m.ball(0.025, 1.542, 0, 0.183, 0.231, 0.179, skin)
-  m.ball(-0.035, 1.652, 0, 0.19, 0.154, 0.189, hair)
-  if (hat) {
-    m.panel(0.024, 1.68, 0.56, 0.048, 0.476, ivory, 0.146)
-    m.ball(0, 1.762, 0, 0.206, 0.141, 0.196, gold)
-  }
-  return m
-}
-function limb(s: number, arm: boolean) {
-  const m = new Model()
-  if (arm) {
-    m.ball(0, -0.191, s * 0.257, 0.077, 0.185, 0.079, 0xffffff)
-    m.box(0.044, -0.428, s * 0.26, 0.114, 0.295, 0.109, 0xffffff, 0.28)
-    m.ball(0.101, -0.595, s * 0.26, 0.069, 0.097, 0.069, 0xffffff)
-  } else {
-    m.box(0, -0.345, s * 0.115, 0.147, 0.691, 0.169, blue)
-    m.box(0, -0.608, s * 0.115, 0.156, 0.062, 0.178, 0x728cac)
-    m.box(0.056, -0.706, s * 0.115, 0.274, 0.121, 0.154, ivory)
-    m.box(0.068, -0.712, s * 0.192, 0.082, 0.037, 0.02, coral, 0.35)
-  }
-  return m
-}
 function gullBody() {
   const m = new Model()
   m.ball(0, 0, 0, 0.637, 0.181, 0.184, ivory)
@@ -580,7 +626,7 @@ export async function createLife(scene: THREE.Scene) {
   const localSlots = 6 * 128
   // Landmark loops plus 12 walkers per coastal tile. Each street period spans
   // three tiles, with one extra tile for views that straddle the seam.
-  const coastalSlots = 62 + 12 * (3 * maxCopies + 1)
+  const coastalSlots = 62 + 12 * (3 * maxCopies + 1) + maxCopies * 4
   const vehicleSlots = sim.cars() * maxCopies,
     walkerSlots = sim.people() * maxCopies + coastalSlots
   const cars = [
@@ -591,12 +637,35 @@ export async function createLife(scene: THREE.Scene) {
     batch(sedan(ivory), vehicleSlots),
     batch(sedan(0x64dcda, false, true), vehicleSlots + localSlots),
     batch(bus(), vehicleSlots),
+    batch(cruiser(), vehicleSlots),
+    batch(surfCar(), vehicleSlots),
   ]
-  const lights = [2.29, 1.85, 4.81].map((size) =>
+  const lengths = [2.29, 1.85, 4.81]
+  const lights = lengths.map((size) =>
     batch(lamps(size), vehicleSlots + (size === 1.85 ? localSlots : 0), '', true),
   )
+  const brake = lengths.map((length) => batch(brakeLights(length), vehicleSlots, '', true))
+  const pools = lightPools(vehicleSlots + localSlots)
+  batches.push(pools)
+  scene.add(pools)
+  const masts = batch(crossingMast(), maxCopies)
+  const zebras = batch(stripes(), maxCopies)
+  const phases = {
+    red: batch(lenses('red'), maxCopies, '', true),
+    amber: batch(lenses('amber'), maxCopies, '', true),
+    green: batch(lenses('green'), maxCopies, '', true),
+  }
+  const walk = batch(walkLight(true), maxCopies, '', true)
+  const wait = batch(walkLight(false), maxCopies, '', true)
+  const boards = batch(surfboard(), 28)
+  boards.name = 'Beach surfboards'
+  const parasols = [0xffb515, 0xfb4956, 0x23bfb6].map((fabric, index) => {
+    const mesh = batch(umbrella(fabric), walkerSlots)
+    mesh.name = index === 0 ? 'Rain umbrellas' : index === 1 ? 'Coral umbrellas' : 'Sea green umbrellas'
+    return mesh
+  })
   const fleet = [
-    0, 4, 3, 5, 0, 2, 1, 4, 3, 0, 5, 2, 6, 4, 0, 3, 2, 5, 0, 3, 4, 1, 0, 2, 3, 5, 0, 4, 1, 6, 3, 2, 0, 4, 3, 5,
+    0, 7, 3, 5, 0, 2, 1, 4, 3, 0, 8, 2, 6, 4, 0, 7, 2, 5, 0, 3, 4, 7, 0, 2, 3, 8, 0, 4, 1, 6, 3, 2, 0, 7, 3, 5,
   ]
   const boatTypes = [0, 1, 2, 0, 1, 1]
   const boats = [
@@ -604,18 +673,7 @@ export async function createLife(scene: THREE.Scene) {
     batch(vessel(true, blue), sim.boats(), 'boat'),
     batch(vessel(false, blue), sim.boats(), 'boat'),
   ]
-  const outfits: [number, number, boolean][] = [
-    [coral, 0xffc890, true],
-    [blue, 0xb86649, false],
-    [0x19baa4, 0x975332, true],
-    [gold, 0xf4ab85, false],
-    [ivory, 0xdf975e, false],
-  ]
-  const people = outfits.map((outfit) => batch(walker(...outfit), walkerSlots))
-  for (const mesh of people) mesh.name = 'Pedestrians'
-  const skinTones = outfits.map(([, skin]) => new THREE.Color(skin))
-  const arms = sides.map((s) => batch(limb(s, true), walkerSlots))
-  const legs = sides.map((s) => batch(limb(s, false), walkerSlots))
+  const walkPerson = streetPeople(batch, walkerSlots)
   const birds = batch(gullBody(), sim.count() - sky, 'gull')
   const wings = sides.map((s) => batch(wing(s), sim.count() - sky, 'gull'))
   const foam = makeFoam(scene, sim)
@@ -630,24 +688,46 @@ export async function createLife(scene: THREE.Scene) {
     if (mesh.userData.trackIds) mesh.userData.trackIds[mesh.count] = currentId
     mesh.setMatrixAt(mesh.count++, matrix)
   }
-  function pedestrian(i: number, phase: number) {
-    place(people[i % people.length])
-    for (let k = 0; k < 2; k++) {
-      joint.makeRotationZ(sides[k] * phase).setPosition(0, 0.766, 0)
-      place(legs[k], transform.multiplyMatrices(object.matrix, joint))
-      joint.makeRotationZ(-sides[k] * phase).setPosition(0, 1.283, 0)
-      // A moving view changes which pedestrian owns a given slot.
-      arms[k].setColorAt(arms[k].count, skinTones[i % skinTones.length])
-      place(arms[k], transform.multiplyMatrices(object.matrix, joint))
-    }
+  const beamOrigins = lengths.map((length) => new THREE.Matrix4().makeTranslation(length, 0, 0))
+  function headlights(lens: number) {
+    place(lights[lens])
+    if (pools.material.opacity > 0) place(pools, transform.multiplyMatrices(object.matrix, beamOrigins[lens]))
+  }
+  function pedestrian(i: number, cycle: number, bob: number, walking = 1, surfing = false, pitch = 1.18) {
+    const prop = surfing ? 'board' : rain > 0.1 + ((i * 0.371) % 1) * 0.92 ? 'rain' : null
+    if (prop === 'board') place(boards)
+    else if (prop === 'rain') place(parasols[i % parasols.length])
+    walkPerson(object.matrix, i, sampled, cycle, pitch, walking, bob, prop)
   }
   const stride = sim.count()
   // Tracking and culling must use the same frame of the simulation.
-  let sampled = -1
-  function sample(t: number) {
-    if (t === sampled) return
+  let sampled = -1,
+    hour: number | undefined,
+    rain = 0,
+    visit = 0
+  const trafficAudio = trafficField()
+  const speeds = new Float32Array(water)
+  const braking = new Uint8Array(water)
+  const lanes = Array.from({ length: water }, (_, i) => laneTiming(poses[i * 6], i, period))
+  // The unmodified WASM sampler is still available to callers without a
+  // day clock. Apply the stop curve to a shared pose before any picking,
+  // instancing or follow camera reads it, even on a paused frame.
+  function sample(t: number, cityHour = hour, rainfall = rain, seed = visit) {
+    rain = rainfall
+    visit = seed
+    const resample = (cityHour === undefined) !== (hour === undefined) || t !== sampled
+    hour = cityHour
+    if (!resample) return
     sampled = t
     sim.sample(t)
+    if (hour !== undefined) {
+      for (let i = 0; i < water; i++) {
+        const lane = lanes[i](t)
+        speeds[i] = Math.abs(lane.velocity)
+        braking[i] = Number(lane.braking)
+        poses[i * 6] -= lane.delay
+      }
+    }
     taxi.fromArray(poses)
     boat.fromArray(poses, water * 6)
     gull.fromArray(poses, sky * 6)
@@ -662,9 +742,39 @@ export async function createLife(scene: THREE.Scene) {
     tiles: Tile[] = [],
   ) {
     sample(t)
+    trafficAudio.reset(focusX, focusZ)
     for (const mesh of batches) mesh.count = 0
     const reach = Math.min(radius + 8, (period * maxCopies) / 2)
     const streetVisible = Math.abs(focusZ) <= radius + 10
+    const demand = hour === undefined ? { cars: 1, foot: 1, beach: 1 } : demandAt(hour, rain)
+    const traffic = Math.min(1, density * demand.cars)
+    const crowd = Math.min(1, density * demand.foot)
+    const beach = Math.min(1, density * demand.beach)
+    const offset = (visit >>> 0) % 103
+    const night = THREE.MathUtils.smoothstep(Math.abs((hour ?? 12) - 12), 5, 8)
+    pools.material.opacity = 0.21 * night + 0.075 * rain
+    if (streetVisible && hour !== undefined) {
+      const light = signalAt(t)
+      const first = Math.ceil((focusX - reach - crossing) / period)
+      const end = Math.ceil((focusX + reach - crossing) / period)
+      for (let copy = first; copy < end; copy++) {
+        object.position.set(crossing + copy * period, 0, 0)
+        object.rotation.set(0, 0, 0)
+        object.updateMatrix()
+        place(masts)
+        if (copy !== 0) place(zebras)
+        place(phases[light.cars])
+        place(light.walk ? walk : wait)
+        for (let n = 0; n < 4; n++) {
+          if (density <= [0, 0.19, 0.51, 0.74][n]) continue
+          const person = crossingWalker(t, n)
+          object.position.set(person.x + copy * period, person.y, person.z)
+          object.rotation.set(0, person.yaw, 0)
+          object.updateMatrix()
+          pedestrian(n + offset, person.cycle, 0.09 * person.phase ** 2, person.walking, false, 1.289)
+        }
+      }
+    }
     for (let i = 0; i < stride; i++) {
       const p = i * 6,
         phase = poses[p + 4],
@@ -683,14 +793,24 @@ export async function createLife(scene: THREE.Scene) {
         object.matrix.elements[12] = x + copy * period
         if (i < water) {
           const type = fleet[i]
-          if (i !== 0 && type !== 6 && currentId !== trackedId && (i * 0.618) % 1 >= density) continue
+          const priority = i === 0 || i === water / 2 || type === 6 || (i % 9 === 5 && traffic > 0.4)
+          if (currentId !== trackedId && (traffic === 0 || (!priority && ((i + offset) * 0.618) % 1 >= traffic)))
+            continue
+          const lens = type === 6 ? 2 : type === 2 || type === 5 || type === 8 ? 1 : 0
+          trafficAudio.car(
+            object.matrix.elements[12],
+            poses[p + 2],
+            i < water / 2 ? speeds[i] : -speeds[i],
+            type === 6,
+          )
           place(cars[type])
-          place(lights[type === 6 ? 2 : type === 2 || type === 5 ? 1 : 0])
+          headlights(lens)
+          if (braking[i]) place(brake[lens])
         } else if (i < walkers) {
           place(boats[boatTypes[i - water]])
         } else if (i < sky) {
-          if ((i * 0.618) % 1 >= density) continue
-          pedestrian(i, phase)
+          if (((i + offset) * 0.618) % 1 >= crowd) continue
+          pedestrian(i + offset, (t * 1.2) / 1.18 + (i - walkers) * 0.61, 0.03 * (phase / 0.45) ** 2)
         } else {
           place(birds)
           for (let k = 0; k < 2; k++) {
@@ -700,26 +820,35 @@ export async function createLife(scene: THREE.Scene) {
         }
       }
     }
-    coastalWalkers(t, density, tiles, (x, y, z, yaw, phase, outfit) => {
-      if (Math.abs(x - focusX) > reach || Math.abs(z - focusZ) > radius + 8 || arms[0].count >= walkerSlots) return
-      object.position.set(x, y, z)
-      object.rotation.set(0, yaw, 0)
-      object.updateMatrix()
-      pedestrian(outfit, phase)
-    })
-    localTraffic(tiles, t, density, (x, z, east, pink) => {
+    coastalWalkers(
+      t,
+      crowd,
+      tiles,
+      (x, y, z, yaw, phase, outfit, cycle) => {
+        if (Math.abs(x - focusX) > reach || Math.abs(z - focusZ) > radius + 8) return
+        object.position.set(x, y, z)
+        object.rotation.set(0, yaw, 0)
+        object.updateMatrix()
+        const surfing =
+          outfit < 28 && outfit % 5 === 0 && rain < 0.29 && hour !== undefined && hour >= 7 && hour < 19
+        pedestrian(outfit + offset, cycle, 0.03 * (phase / 0.45) ** 2, 1, surfing)
+      },
+      beach,
+    )
+    localTraffic(tiles, t, traffic, (x, z, east, pink) => {
       if (lights[1].count >= lights[1].instanceMatrix.count) return
       object.position.set(x, 0, z)
       object.rotation.set(0, east ? 0 : Math.PI, 0)
       object.updateMatrix()
+      trafficAudio.car(x, z, east ? 5 : -5, false)
       place(cars[pink ? 2 : 5])
-      place(lights[1])
+      headlights(1)
     })
     for (const mesh of batches) {
       if (mesh.count) mesh.instanceMatrix.needsUpdate = true
+      if (mesh.count && mesh.instanceColor) mesh.instanceColor.needsUpdate = true
       mesh.boundingSphere = null
     }
-    for (const arm of arms) if (arm.count && arm.instanceColor) arm.instanceColor.needsUpdate = true
     foam(t)
   }
   sample(0)
@@ -729,6 +858,7 @@ export async function createLife(scene: THREE.Scene) {
     taxi,
     boat,
     gull,
+    trafficAudio,
     trafficCount: () => cars.reduce((sum, mesh) => sum + mesh.count, 0),
     position(id: number) {
       // Floor division also decodes IDs for copies west of the source district.

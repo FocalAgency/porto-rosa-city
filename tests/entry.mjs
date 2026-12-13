@@ -2,7 +2,10 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] })
+const b = await chromium.launch({
+  channel: 'chrome',
+  args: ['--use-angle=metal', '--enable-gpu', '--autoplay-policy=no-user-gesture-required'],
+})
 const url = process.env.TEST_URL || pathToFileURL('Porto Rosa.html').href
 mkdirSync('test-output', { recursive: true })
 try {
@@ -38,11 +41,21 @@ try {
     assert.deepEqual(icon, [0, 255])
     assert.equal(await p.locator('h1').innerText(), 'Porto Rosa')
     assert.equal(await p.locator('.wordmark').count(), 1)
-    assert.ok(await p.locator('#cover').evaluate((img) => img.naturalWidth / img.naturalHeight > 1.7))
+    await p.waitForFunction(() => !!window.unblock)
+    const cover = await p.locator('#cover').evaluate((img) => ({
+      titleFirst: Boolean(
+        document.querySelector('#welcomeRadio').compareDocumentPosition(img) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+      preview: getComputedStyle(document.querySelector('#entry')).backgroundImage !== 'none',
+      size: [img.naturalWidth, img.naturalHeight],
+      sourceLength: img.currentSrc.length,
+    }))
+    assert.ok(cover.titleFirst, 'Render the title and controls before parsing the full cover')
+    assert.ok(cover.preview, 'Show a lightweight backdrop while the full cover loads')
+    assert.deepEqual(cover.size, [1672, 941])
+    assert.ok(cover.sourceLength < 1024 * 1024, 'Keep the encoded cover under 1 MiB')
     assert.ok(await p.isVisible('#harbour-light'))
     assert.ok(await p.locator('progress').evaluate((e) => e.value > 0 && e.value < 100))
-    assert.ok(await p.locator('#cover').evaluate((e) => e.complete && e.naturalWidth > 800))
-    await p.waitForFunction(() => !!window.unblock)
     assert.ok(await p.isHidden('#enter'))
     assert.ok(await p.isVisible('#loading'))
     assert.equal(await p.locator('#star,.spark').count(), 0)

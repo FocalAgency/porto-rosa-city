@@ -1,79 +1,121 @@
-# <img src="src/porto-rosa.svg" alt="" width="36" height="36" align="absmiddle"> Porto Rosa
+<p align="center">
+  <a href="https://porto-rosa-city.vercel.app/"><img src="docs/porto-rosa.jpg" width="100%" alt="Play Porto Rosa in your browser"></a>
+</p>
 
-Explore a seaside city drawn in the colours of a vintage travel poster. Follow a yellow taxi across Rose Viaduct, watch the shadows move over the rooftops, or take the long way along the coast.
+<h1 align="center">Porto Rosa — A Living 3D City</h1>
 
-[Run locally](#build-from-source) · [Waterfront map](#waterfront-map) · [Controls](#controls)
+<p align="center">
+  <a href="https://porto-rosa-city.vercel.app/"><strong>Play now</strong></a> ·
+  <a href="#waterfront-map">Map</a> ·
+  <a href="#controls">Controls</a> ·
+  <a href="#run-locally">Run locally</a>
+</p>
 
-![Porto Rosa in late morning, with a pink hotel, a palm-lined boulevard and a lighthouse beyond the beach](Panorama.png)
+Explore a seaside city drawn in the colours of a vintage travel poster. Follow a yellow taxi across Rose Viaduct, watch the morning crowds arrive at the marina, then catch the rooftop party on Neon Boulevard. The clock starts at midnight and a full day passes in 96 seconds.
 
-## Start exploring
+## Your first visit
 
-Follow the [local setup](#build-from-source), then open the address printed by Vite in a browser with WebGL 2 and WebAssembly.
+Use a browser with WebGL 2 and WebAssembly. If you see **Start**, tap it to enable the soundtrack and enter the city once it loads. Otherwise, select **Enter city** or press **Enter** when the city is ready.
 
-The progress bar tracks startup while the buildings, textures, traffic and first frame load. Click **Enter city** or press **Enter** when the button appears.
+- **See the sights.** Open the top-left menu and choose **City tour** for a continuous trip through all 13 views. Select **Landmarks** or **Districts** to go straight to a favourite spot.
+- **Ride along.** Close the menu and select a moving taxi, boat or gull. Drag the scene to take back the camera.
+- **Change the forecast.** Open **Auto** in the top-right corner to set the clock or bring in tropical rain. Choose **Auto** to resume the day cycle and **Changing skies** to restore the forecast.
+- **Tune in.** Open **Sound** to adjust Porto Rosa FM or mute the city. The mix starts with music at 40% and city ambience at 25%.
 
-- **Take a ride.** Close the top-left menu and select a yellow taxi, a boat or a gull. Drag to leave the moving view.
-- **Watch a day pass.** The automatic clock moves through daylight, sunset, night and dawn in 96 seconds. Open the time picker at the top right to hold a lighting preset. Reopen it and choose **Auto** to resume the cycle.
-- **Make a postcard.** Choose the camera in the city menu, frame a view and save a PNG without the interface.
+## Five districts, five postmarks
 
-Street activity starts at **60%**. Adjust it from 0 to 100% in Settings. If your device prefers reduced motion, the city starts paused. Press play in the city menu to start the simulation.
+Open **Postmarks** in the city menu. Choose a clue, visit its district and tap the hidden souvenir. Your collection stays in this browser when local storage is available.
+
+| District | What to look for |
+| --- | --- |
+| Marina District | Boardwalk cafés and yachts in the morning light |
+| Palm Island | A bridge leading to two villas with private pools |
+| Downtown Rosa | An elevated train and a station clock that keeps city time |
+| Neon Boulevard | Breakfast on the street and dancing on the rooftops after dark |
+| Sunset Pier | A Ferris wheel, a carousel and striped carnival stalls |
+
+The fifth postmark unlocks a **golden ticket**. Select **Open me** to take a souvenir selfie with a Porto Rosa local. Switch to **Scenery** to keep the same moment without the character. Both versions carry a gold stamp.
+
+<p align="center">
+  <img src="docs/marina.jpg" width="49%" alt="Gold-stamped postcard of the yacht harbour at 11 in the morning">
+  <img src="docs/sunset-pier.jpg" width="49%" alt="Character selfie by the illuminated Ferris wheel at Sunset Pier just after midnight">
+</p>
+
+Press **P** anywhere to open the camera. **Save photo** captures the scene without controls. **Postcard** adds the city lettering, location, time, weather and stamp. Choose **Save PNG** to keep the result. You can reopen the golden ticket from **Postmarks**.
 
 ## Waterfront map
 
-The numbers on the map match the keyboard shortcuts. Press **1** for the opening view or **2–8** to visit a landmark. **City tour** connects all seven stops.
+Press **1** for the opening panorama. The numbered markers below match keys **2–8**. Follow Palm Boulevard beyond the map or pan inland to explore the surrounding neighbourhoods.
 
-![Overhead view of Porto Rosa. 2 Rosa Hotel, 3 Palm Boulevard, 4 Rose Viaduct, 5 Parasol Beach, 6 Deco Quarter, 7 Palm Gardens, 8 Harbour Light.](docs/Map.jpg)
-
-The original waterfront appears once. Follow Palm Boulevard in either direction or pan inland past the ferry landing to explore more neighbourhoods. The city reuses eight coastal and eight inland layouts, so buildings and street patterns recur on longer trips. The buildings are exterior models.
+[![Waterfront map. 2 Rosa Hotel, 3 Palm Boulevard, 4 Rose Viaduct, 5 Parasol Beach, 6 Deco Quarter, 7 Palm Gardens, 8 Harbour Light.](docs/Map.jpg)](docs/Map.jpg)
 
 ## Controls
 
 | Action | Mouse or touch | Keyboard |
 | --- | --- | --- |
-| Orbit | Drag with one finger or the left mouse button | Arrow keys |
-| Pan | Two-finger drag or right-drag | W A S D |
-| Zoom | Pinch, scroll or use the zoom buttons | + / − |
-| Choose a view | Open the city menu or select a landmark | 1–8 |
-| Pause or resume the city | Play or pause in the city menu | Space with the city focused |
-| Take a photo | Camera in the city menu | P |
-| Hide the interface | Hide controls in Settings | H |
-| Return to the postcard | Reset arrow | R |
-| Leave a ride or close a panel | Drag away or close the panel | Esc |
+| Orbit | Left-drag or drag with one finger | Arrow keys |
+| Pan | Right-drag or drag with two fingers | W A S D |
+| Zoom | Scroll, pinch or use the zoom buttons | + / − |
+| Visit a landmark | Select a view in the city menu | 1–8 |
+| Pause or resume | Play or pause in the city menu | Space with the city focused |
+| Open the camera | Camera button in the city menu | P |
+| Hide or restore controls | **Settings → Hide controls**, then tap the city | H |
+| Reset the view | Reset arrow | R |
+| Close a panel or leave a ride | Close the panel or drag away from the ride | Esc |
 
-## Build from source
+If your device prefers reduced motion, the simulation starts paused. Use the play button to start it. For lighter rendering, open **Settings** and set **Detail** to **Light**. **Street activity** starts at 60% and ranges from 0% to 100%.
 
-Use Node.js 25.2.1 and npm for the tested setup. The compiled simulation is included, so running the city requires no C++ toolchain.
+## Run locally
+
+Use Node.js and npm. The project was tested with Node.js 25.2.1. The compiled WebAssembly module is included, so you can run the city without a C++ toolchain.
 
 ```sh
+git clone https://github.com/FocalAgency/porto-rosa-city.git
+cd porto-rosa-city
 npm ci
 npm run dev
 ```
 
-To run the tests, build the site and check it in a browser, use a second terminal.
+Open the local address printed by Vite.
+
+### Build and test
 
 ```sh
 npm test
 npm run build
-npm run qa
+npx vite preview
 ```
 
-The build type-checks the source, writes the site to `dist/` and creates a local copy for browser tests. Generated files stay outside version control. The browser suite uses Chrome on macOS or Playwright Chromium on other systems.
+The build type-checks TypeScript and writes the static site to `dist/`. To run the browser checks after building, use a second terminal.
 
-### How the city works
+```sh
+npm run qa
+node tests/entry.mjs
+node tests/expansion.mjs
+node tests/radio.mjs
+node tests/souvenir.mjs
+```
 
-| Source | Responsibility |
+The browser checks use Playwright. The focused checks above launch Google Chrome and require WebGL 2. The main QA suite uses Chrome on macOS and Playwright Chromium elsewhere.
+
+## How the city works
+
+Three.js renders the city from an orthographic camera. A depth pass draws ink outlines around buildings, boats and trees. The waterfront has a fixed layout, while the surrounding streets reuse blocks and building geometry as the camera moves.
+
+| System | Source |
 | --- | --- |
-| [District grid](src/district-grid.ts) and [neighbourhoods](src/districts.ts) | Select visible blocks and share building geometry and textures between copies. |
-| [City](src/city.ts), [architecture](src/avenue-buildings.ts) and [coast](src/coast.ts) | Construct landmarks, shopfronts, roof gardens and the shoreline. |
-| [Simulation](engine/life.cpp) and [moving models](src/life.ts) | Sample vehicle, pedestrian, boat and bird paths and keep the camera on a selected subject. |
-| [Renderer](src/render.ts), [ocean](src/ocean.ts) and [daylight](src/daylight.ts) | Draw the ink outlines, moving water, real-time shadows and changing light. |
+| City layout and architecture | [District grid](src/district-grid.ts) · [Neighbourhoods](src/districts.ts) · [Buildings](src/avenue-buildings.ts) |
+| Traffic, pedestrians and boats | [C++ simulation](engine/life.cpp) · [Moving models](src/life.ts) · [Street signals](src/street.ts) |
+| Lighting, water and weather | [Renderer](src/render.ts) · [Ocean](src/ocean.ts) · [Daylight](src/daylight.ts) · [Weather](src/calendar.ts) |
+| Radio and city sounds | [Radio](src/radio.ts) · [Soundscape](src/soundscape.ts) |
+| Collectibles and camera | [Postmarks](src/postmarks.ts) · [Photo booth](src/souvenir.ts) · [Postcard artwork](src/postcard.ts) |
 
-To rebuild the simulation, install Zig or set `ZIG` to its executable. Run `npm run engine` followed by `npm run build`. The verified compiler was Zig 0.14.0-dev.2456+a68119f8f targeting wasm32-freestanding.
+To change the simulation, edit [engine/life.cpp](engine/life.cpp) and run `npm run engine` followed by `npm run build`. The [build script](engine/build.sh) targets `wasm32-freestanding` and uses Zig from your PATH or the `ZIG` environment variable.
 
-## Artwork
+## Art and music
 
-[High sun](art/01-High-sun.png) · [Harbour](art/02-Harbour.png) · [After dark](art/03-After-dark.png) · [Portrait postcard](Postcard.png)
+**Porto Rosa FM** plays *Porto Rosa Keeps the Night* by **vxstash**.
 
-The panorama and waterfront map show the playable city.
+[City panorama](Panorama.png) · [Portrait postcard](Postcard.png) · [High sun](art/01-High-sun.png) · [Harbour](art/02-Harbour.png) · [After dark](art/03-After-dark.png)
 
-Built with Three.js, TypeScript and C++ compiled to WebAssembly. The [Three.js MIT licence](THREE-LICENSE.txt) covers the bundled renderer.
+Built with TypeScript, Three.js and C++ compiled to WebAssembly. The [Three.js MIT licence](THREE-LICENSE.txt) applies to Three.js.

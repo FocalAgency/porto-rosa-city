@@ -1,8 +1,16 @@
 import { names } from './frames'
 import githubMark from './github.svg?raw'
 import './style.css'
+import './guide.css'
 
 const icons = {
+  anchor: '<circle cx="12" cy="5" r="3"/><path d="M12 8v13M8 11h8M2 14q1 6 10 7 9-1 10-7m-20 0 4 1m16-1-4 1"/>',
+  tower: '<path d="M2 21h20M4 20V10h5m0 11V5l6-2v18m0-13h5v13M12 8v2m0 3v2"/>',
+  neon: '<path d="M14 2 4 14h7l-1 8L20 9h-7z"/>',
+  wheel: '<circle cx="12" cy="10" r="8"/><path d="M6 22l6-12 6 12M4 10h16M12 2v8m-5-6 5 6 5-6M4 22h16"/>',
+  sound: '<path d="M4 10v4m4-8v12m4-15v18m4-14v10m4-7v4"/>',
+  stamp: '<path d="M3 20h18v-3c0-3-5-1-5-5s3-8-4-9c-7 1-4 5-4 9s-5 2-5 5v3ZM7 16h10"/>',
+  cloud: '<path d="M7 18a5 5 0 1 1 0-10 7 7 0 0 1 13 4 3 3 0 0 1-1 6z"/>',
   cycle: '<path d="M4 3v6h6M4.8 8.7A8.6 8.6 0 1 1 4 15"/><path class="hand" d="M12 6.8V12l3.7 2.2"/>',
   compass: '<circle cx="12" cy="12" r="9.5"/><path d="m16.5 7.5-2.9 6.1-6.1 2.9 2.9-6.1z" fill="currentColor"/>',
   map: '<path d="M3 18V5l6-2 6 3 6-2v14l-6 3-6-3-6 2v-2zm6-15v15m6-12v15"/>',
@@ -55,7 +63,21 @@ const button = (id: string, i: keyof typeof icons, label: string, content = '') 
   '</button>'
 export const byId = (id: string) => document.getElementById(id)!
 export const input = (id: string) => byId(id) as HTMLInputElement
-const symbols = ['frame', 'hotel', 'road', 'bridge', 'beach', 'city', 'palm', 'beacon'] as const
+const symbols = [
+  'frame',
+  'hotel',
+  'road',
+  'bridge',
+  'beach',
+  'city',
+  'palm',
+  'beacon',
+  'anchor',
+  'palm',
+  'tower',
+  'neon',
+  'wheel',
+] as const
 const lighting = [
   ['lightAuto', 'cycle', 'Auto'],
   ['light0', 'sun', 'Daylight'],
@@ -63,7 +85,7 @@ const lighting = [
   ['light2', 'moon', 'Night'],
 ] as const
 
-export function toolbar(daylight: (preset: number) => void) {
+export function toolbar(daylight: (preset: number) => void, initial = -1) {
   byId('controls').innerHTML = `
     <div class="location cluster">
       ${button('places', 'logo', 'Choose a view', '<span id="place">Porto Rosa</span>' + icon('down'))}
@@ -76,11 +98,39 @@ export function toolbar(daylight: (preset: number) => void) {
           ${button('photo', 'photo', 'Photo mode (P)')}
           ${button('options', 'settings', 'Settings and controls')}
         </div>
-        <h2>Views</h2>
+        <div id="districtTabs" role="group" aria-label="Explore">
+          <button id="coastTab" aria-pressed="true">Landmarks</button>
+          <button id="districtTab" aria-pressed="false">Districts</button>
+        </div>
         <div id="views">
           ${names.map((n, i) => button('view' + i, symbols[i], n, '<span>' + n + '</span>' + icon('tick'))).join('')}
         </div>
+        <div class="guide">
+          ${button('passport', 'stamp', 'Postmarks', '<span>Postmarks</span><b id="count">0 / 5</b>')}
+          ${button('sound', 'sound', 'City sound and music', '<span>Sound</span>')}
+        </div>
       </div>
+      <section id="journal" aria-label="Hidden discoveries" hidden>
+        <div class="panel-head">${button('journalBack', 'back', 'Back to views')}<h2>Postmarks</h2></div>
+        <p id="instructions">Find a souvenir in each district. Pick a clue, then tap the hidden object in the city.</p>
+        <button id="reward" hidden>${icon('stamp')} Open golden ticket</button>
+        <div id="stamps"></div>
+      </section>
+      <section id="radio" aria-label="Sound and music" hidden>
+        <div class="panel-head">${button('radioBack', 'back', 'Back to views')}<h2>City sound</h2></div>
+        <button type="button" id="station" aria-describedby="trackTitle" aria-pressed="false">
+          <span class="grille" aria-hidden="true"></span>
+          <span class="receiver">
+            <span class="brand">Porto Rosa <small>FM</small></span>
+            <span class="dial" aria-hidden="true">88　92　96　100　104　108</span>
+            <span class="switch"><i aria-hidden="true"></i><span id="tunerState">Tune in</span></span>
+          </span>
+        </button>
+        <p id="trackTitle" class="record">Porto Rosa Keeps the Night</p>
+        <label>Music<input id="music" type="range" min="0" max="100" value="0"></label>
+        <button id="listen">Mute sound</button>
+        <p id="soundStatus" role="status" hidden></p>
+      </section>
       <section id="settings" aria-label="Settings and controls" hidden>
         <div class="panel-head">${button('back', 'back', 'Back to views')}<h2>City settings</h2></div>
         <label>Street activity<input id="activity" type="range" min="0" max="100" value="60"></label>
@@ -97,6 +147,13 @@ export function toolbar(daylight: (preset: number) => void) {
     </div>
     <div id="timeOptions" class="panel" role="group" aria-label="Time of day" hidden>
       ${lighting.map(([id, glyph, label]) => button(id, glyph, label, '<span>' + label + '</span>' + icon('tick'))).join('')}
+      <div class="climate">
+        <label for="localHour">City time <span id="hourLabel">00:00</span></label>
+        <input id="localHour" type="range" aria-label="Set city time" min="0" max="1439" value="0" aria-valuetext="00:00">
+        <label for="weather">Weather ${icon('cloud')}</label>
+        <select id="weather"><option value="0">Changing skies</option><option value="1">Sunshine</option><option value="2">Overcast</option><option value="3">Tropical rain</option></select>
+        <span id="forecast"></span>
+      </div>
     </div>
     <div class="repository cluster">
       <a id="github" href="https://github.com/FocalAgency/porto-rosa-city" target="_blank" rel="noopener noreferrer"
@@ -111,7 +168,8 @@ export function toolbar(daylight: (preset: number) => void) {
     <div class="cluster zoom" role="group" aria-label="Camera">
       ${button('home', 'reset', 'Reset view (R)')}<i></i>${button('in', 'plus', 'Zoom in (+)')}${button('out', 'minus', 'Zoom out (−)')}
     </div>
-    <div id="capture" class="cluster" hidden>${button('save', 'save', 'Save photo as PNG', 'Save photo')}${button('exit', 'close', 'Exit photo mode')}</div>
+    <div id="capture" class="cluster" hidden>${button('save', 'save', 'Save photo as PNG', 'Save photo')}${button('print', 'stamp', 'Preview postcard', '<span>Postcard</span>')}${button('exit', 'close', 'Exit photo mode')}</div>
+    <button id="findToken" hidden></button>
     <span id="announce" class="sr" role="status"></span>
     <div id="hint" hidden></div>
   `
@@ -121,19 +179,53 @@ export function toolbar(daylight: (preset: number) => void) {
     options = byId('timeOptions')
   trigger.setAttribute('aria-controls', 'locations')
   trigger.setAttribute('aria-expanded', 'false')
+  let showingDistricts = false
+  function tabs(district: boolean) {
+    showingDistricts = district
+    byId('coastTab').setAttribute('aria-pressed', String(!district))
+    byId('districtTab').setAttribute('aria-pressed', String(district))
+    names.forEach((_, i) => (byId('view' + i).hidden = i >= 8 !== district))
+    menu.scrollTop = 0
+  }
+  tabs(false)
+  byId('coastTab').onclick = () => tabs(false)
+  byId('districtTab').onclick = () => tabs(true)
   function page(settings: boolean, focus?: string) {
+    byId('journal').hidden = byId('radio').hidden = true
     byId('explore').hidden = settings
     byId('settings').hidden = !settings
     menu.scrollTop = 0
-    if (focus) byId(focus).focus({ preventScroll: true })
+    if (focus) {
+      byId(focus).focus({ preventScroll: true })
+      byId(focus).scrollIntoView({ block: 'nearest' })
+    }
+  }
+  for (const [id, section] of [
+    ['passport', 'journal'],
+    ['sound', 'radio'],
+  ]) {
+    byId(id).onclick = () => {
+      byId('explore').hidden = true
+      byId(section).hidden = false
+      menu.scrollTop = 0
+      byId(section + 'Back').focus({ preventScroll: true })
+    }
+    byId(section + 'Back').onclick = () => page(false, id)
   }
   function selectTime(index: number) {
+    if (index === -1) {
+      changeButton('autoLight', 'cycle', 'Custom city time', '<span>Custom</span>' + icon('down'))
+      for (const [id] of lighting) byId(id).setAttribute('aria-pressed', 'false')
+      daylight(-2)
+      return
+    }
     const [, glyph, label] = lighting[index]
     changeButton('autoLight', glyph, 'Time of day, ' + label, '<span>' + label + '</span>' + icon('down'))
     lighting.forEach(([id], i) => byId(id).setAttribute('aria-pressed', String(i === index)))
     daylight(index - 1)
   }
-  selectTime(0)
+  selectTime(initial + 1)
+  input('localHour').oninput = () => selectTime(-1)
   lighting.forEach(([id], i) => {
     byId(id).onclick = () => {
       selectTime(i)
@@ -150,6 +242,7 @@ export function toolbar(daylight: (preset: number) => void) {
     dismiss()
     menu.hidden = false
     trigger.setAttribute('aria-expanded', 'true')
+    tabs(showingDistricts)
     page(false, focusTools ? 'tour' : undefined)
   }
   trigger.onclick = () => (menu.hidden ? openViews(true) : dismiss(true))
@@ -187,6 +280,7 @@ export function dismiss(focus = false) {
   trigger.setAttribute('aria-expanded', 'false')
   menu.hidden = true
   if (choosingTime) return
+  byId('journal').hidden = byId('radio').hidden = true
   byId('settings').hidden = true
   byId('explore').hidden = false
 }

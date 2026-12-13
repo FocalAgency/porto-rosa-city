@@ -8,8 +8,11 @@
     <link rel="icon" type="image/svg+xml" sizes="any" href="/src/porto-rosa.svg?inline" />
   </head>
   <body style="margin: 0; background: #924970">
-    <section id="entry" aria-labelledby="title">
-      <img id="cover" fetchpriority="high" src="/src/harbour.jpg" alt="" />
+    <section
+      id="entry"
+      aria-labelledby="title"
+      style="background-image: url('/src/harbour-tiny.webp'); background-size: cover; background-position: center"
+    >
       <svg id="harbour-light" aria-hidden="true" viewBox="0 0 960 540" preserveAspectRatio="xMidYMid slice"></svg>
       <div id="welcome">
         <h1 id="title">
@@ -105,7 +108,7 @@
             <progress value="0" max="100" aria-label="City loading progress"></progress>
           </div>
           <button id="enter" hidden>
-            Enter city
+            <span id="enterLabel">Enter city</span>
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -122,8 +125,18 @@
           <button id="retry" hidden>Try again</button>
         </div>
       </div>
+      <div id="welcomeRadio" class="cluster">
+        <button disabled id="tune" aria-pressed="false" title="Play or mute Porto Rosa FM">
+          <span class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <span>Porto Rosa FM</span><b id="onAir">Tuning…</b>
+        </button>
+        <span id="radioStatus" role="status" hidden></span>
+      </div>
+      <!-- Vite embeds the full artwork here so the title and controls can paint as the page streams. -->
+      <img id="cover" fetchpriority="high" src="/src/harbour.webp" alt="" />
       <noscript>Enable JavaScript to enter Porto Rosa.</noscript>
     </section>
+    <audio id="airplay" loop preload="auto" src="/src/porto-rosa-keeps-the-night.mp3"></audio>
     <canvas
       inert
       id="world"
@@ -132,6 +145,9 @@
       aria-label="Interactive 3D city of Porto Rosa"
     ></canvas>
     <main id="controls" inert></main>
+    <template id="portrait">
+      <img src="/src/rosa-selfie.webp?no-inline" alt="" />
+    </template>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

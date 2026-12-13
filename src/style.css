@@ -29,20 +29,20 @@ body {
   user-select: none;
 }
 body,
-canvas,
+#world,
 #controls {
   position: fixed;
   inset: 0;
 }
-canvas {
+#world {
   touch-action: none;
   cursor: grab;
   outline: none;
 }
-canvas:active {
+#world:active {
   cursor: grabbing;
 }
-body:not(.hidden-ui) canvas:focus-visible {
+body:not(.hidden-ui) #world:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: -3px;
 }

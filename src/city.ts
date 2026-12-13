@@ -5,6 +5,7 @@ import * as T from 'three'
 import { Kit } from './kit'
 import { gardens } from './garden'
 import { hotel } from './hotels'
+import { streetHours, streetscape } from './streetscape'
 import { billboard } from './billboard'
 const cream = '#ffe4cb',
   rose = '#f78d9e',
@@ -126,8 +127,12 @@ function roads(k: Kit, scene: T.Scene) {
       if (i > 7 && i < 83) continue
       if (i % 15 === 0) lamp(k, i, s * 5.38)
       else {
-        k.box(i, 0.16, s * 5.64, 0.96, 0.1, 0.96, '#9e5448')
-        k.palm(i, 0.19, s * 5.64, 4.35 + k.rnd() * 3.28)
+        // The two zebra landings and their signal masts need a clear approach.
+        const corner = i === 5 && s === 1
+        const treeX = corner ? 2.86 : i === -5 ? -7.97 : i === -10 ? -11.37 : i === 5 ? 7.07 : i
+        const treeZ = corner ? 7.91 : s * 5.47
+        k.box(treeX, 0.16, treeZ, 0.86, 0.1, 0.74, '#9e5448')
+        k.palm(treeX, 0.19, treeZ, (corner ? 6.7 : 4.35) + k.rnd() * 3.28)
       }
     }
     for (const x of [...cross, 0, 90])
@@ -149,9 +154,10 @@ function roads(k: Kit, scene: T.Scene) {
 }
 export function city(scene: T.Scene) {
   const k = new Kit(707)
+  const hours = streetHours()
   roads(k, scene)
   const row = (z: number, d: number, spec: number[][], yaw = 0) => {
-    for (const [x, w, n, style, level] of spec) hotel(k, x, z, w, d, n, style, yaw, level)
+    for (const [x, w, n, style, level] of spec) hotel(k, x, z, w, d, n, style, yaw, level, hours)
   }
   row(-19, 19, [
     [-14, 17, 9, 0, 2],
@@ -233,6 +239,7 @@ export function city(scene: T.Scene) {
         1 + Math.floor(k.rnd() * 9),
         Math.PI,
         z < 60 && Math.abs(x) < 70 ? 1 : 0,
+        hours,
       )
     }
     if (z !== 35)
@@ -267,9 +274,9 @@ export function city(scene: T.Scene) {
   k.box(-54.8, 0.21, -77.9, 60.4, 0.36, 0.25, '#ffe2b4')
   k.box(-24.7, 0.21, -67, 0.26, 0.36, 22, '#ffdaae')
   for (let x = -83; x < -26; x += 4.5) k.palm(x, 0.13, -76, 5 + k.rnd() * 4)
-  hotel(k, -39.1, -68.4, 16.2, 14.2, 12, 3, 0, 2)
-  hotel(k, -55.7, -66.3, 15.4, 15.6, 3, 1, 0, 2)
-  hotel(k, -73.6, -66.3, 16.7, 15.6, 6, 6, 0, 1)
+  hotel(k, -39.1, -68.4, 16.2, 14.2, 12, 3, 0, 2, hours)
+  hotel(k, -55.7, -66.3, 15.4, 15.6, 3, 1, 0, 2, hours)
+  hotel(k, -73.6, -66.3, 16.7, 15.6, 6, 6, 0, 1, hours)
   for (let i = 0; i < 10; i++) {
     k.palm(-25.55, 0.14, -58 - i * 2, 5 + k.rnd() * 5)
     k.ball(-25.4, 0.46, -58 - i * 2, 0.8, 0.68, 1.21, '#488044')
@@ -277,7 +284,7 @@ export function city(scene: T.Scene) {
   billboard(k, scene, -42, 21.94, 13.3, 9, 4.8, 0.47, 3)
   for (const x of [-80, -72]) {
     k.box(x, -2.96, -93, 8, 6.1, 30, '#d88571')
-    hotel(k, x, -92, 6.65, 18, 3 + Math.round(k.rnd() * 3), Math.floor(k.rnd() * 8) + 1, 0, 1)
+    hotel(k, x, -92, 6.65, 18, 3 + Math.round(k.rnd() * 3), Math.floor(k.rnd() * 8) + 1, 0, 1, hours)
   }
   // The west garden rises gently to screen the old sea wall.
   for (let i = 0; i < 44; i++) {
@@ -290,8 +297,8 @@ export function city(scene: T.Scene) {
   quarter(k)
   gardens(k)
   headland(k)
-  hotel(k, 12, 51.8, 12, 13, 5, 2, Math.PI / 2, 2)
-  hotel(k, 24.9, 54.9, 11.8, 10.4, 4, 5, Math.PI / 2, 1)
+  hotel(k, 12, 51.8, 12, 13, 5, 2, Math.PI / 2, 2, hours)
+  hotel(k, 24.9, 54.9, 11.8, 10.4, 4, 5, Math.PI / 2, 1, hours)
   for (let i = 0; i < 54; i++) {
     const z = 39 + i * 0.42
     const x = 35.5 + k.rnd() * 0.9
@@ -313,7 +320,18 @@ export function city(scene: T.Scene) {
     for (let i = 0; i < 4; i++) {
       const x = -141 + i * 15.75,
         z = -67 - r * 19
-      hotel(k, x, z, 11 + k.rnd() * 2, 13, 3 + ((i * 7 + r * 5) % 6), 1 + ((i * 5 + r * 4) % 9), 0, r < 2 ? 1 : 0)
+      hotel(
+        k,
+        x,
+        z,
+        11 + k.rnd() * 2,
+        13,
+        3 + ((i * 7 + r * 5) % 6),
+        1 + ((i * 5 + r * 4) % 9),
+        0,
+        r < 2 ? 1 : 0,
+        hours,
+      )
       k.palm(x + 6.8, 0.12, z, 6 + k.rnd() * 4)
     }
   }
@@ -342,8 +360,14 @@ export function city(scene: T.Scene) {
     k.box(x, 0.96, 110.33, 3.15, 0.53, 0.12, '#eb9461')
     for (const dx of [-1.27, 1.27]) k.box(x + dx, 0.34, 110, 0.14, 0.46, 0.61, dark)
   }
+  streetscape(k, hours)
   const core = k.build()
   scene.add(core)
-  return core
+  const animate = core.animate
+  return Object.assign(core, {
+    animate(time: number, hour = 9, rain = 0, density = 0.6) {
+      animate(time, hours.sync(hour, rain, density))
+    },
+  })
 }
 const crossRoad = (x: number) => [-105, -68, -31, 104].some((v) => Math.abs(v - x) < 4)

@@ -14,6 +14,7 @@ try {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(pathToFileURL('Porto Rosa.html').href)
+  assert.equal(await page.textContent('#hourLabel'), '00:00')
   await page.click('#enter')
   await page.waitForSelector('#entry', { state: 'hidden' })
   assert.ok(await page.isVisible('#locations'))
@@ -23,13 +24,13 @@ try {
     page.evaluate(() => parseFloat(document.querySelector('#autoLight').style.getPropertyValue('--clock')))
   const samples = []
   for (const [t, name] of [
-    [1, 'morning'],
-    [28, 'afternoon'],
-    [38, 'sunset'],
-    [47, 'twilight'],
-    [62, 'night'],
-    [79, 'first-light'],
-    [84, 'dawn'],
+    [1, 'midnight'],
+    [19, 'first-light'],
+    [24, 'dawn'],
+    [36, 'morning'],
+    [53, 'afternoon'],
+    [74, 'sunset'],
+    [88, 'night'],
     [dayLength + 1, 'next-day'],
   ]) {
     const until = Math.max(0, started + t * 1000 - Date.now())
@@ -50,8 +51,8 @@ try {
     samples.push({ name, light, position })
     console.log(name, light, position)
   }
-  assert.ok(samples[2].light[0] > samples[2].light[2])
-  assert.ok(samples[4].light[0] < samples[0].light[0] * 0.62)
+  assert.ok(samples[5].light[0] > samples[5].light[2])
+  assert.ok(samples[0].light[0] < samples[3].light[0] * 0.62)
   assert.ok(samples[7].light.every((c, i) => Math.abs(c - samples[0].light[i]) < 10))
   assert.ok(samples[6].position > 285 && samples[7].position < 18)
   await page.click('#autoLight')

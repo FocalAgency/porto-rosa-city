@@ -10,9 +10,11 @@ type Batch = { geo: T.BufferGeometry; matrices: number[]; colors: number[]; moti
 function playback(motions: Motion[], batches: { mesh: T.InstancedMesh; parts: Motion[]; rest: number[] }[]) {
   const pose = new T.Object3D()
   pose.rotation.order = 'YXZ'
-  let previous = -1
-  return (time: number) => {
-    if (previous === time) return
+  let previous = -1,
+    previousState = 0
+  return (time: number, state = 0) => {
+    if (previous === time && previousState === state) return
+    previousState = state
     previous = time
     for (const { pivot, transform, sample, parent } of motions) {
       pose.position.set(0, 0, 0)

@@ -13,6 +13,7 @@ const p = await b.newPage({
 try {
   await p.goto(pathToFileURL('Porto Rosa.html').href)
   await p.tap('#enter')
+  await p.waitForSelector('body[data-ready]')
   assert.equal(await p.getAttribute('#places', 'aria-expanded'), 'true')
   assert.ok(await p.isVisible('#locations'))
   const repo = p.getByRole('link', { name: 'Star Porto Rosa on GitHub' })

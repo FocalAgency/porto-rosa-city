@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { rainShader } from './rain'
 import { setGlow } from './kit'
 const palette = (a: string, b: string, c: string, t: number) =>
   new T.Color(t <= 1 ? a : b).lerp(new T.Color(t <= 1 ? b : c), t <= 1 ? t : t - 1)
@@ -30,13 +31,15 @@ export function studio(canvas: HTMLCanvasElement) {
   sh.bias = -0.00018
   sh.radius = 1
   Object.assign(sh.camera, { left: -103, right: 103, top: 98, bottom: -98, near: 0.5, far: 430 })
+  let lastCloud = 0
   let last = -1,
     lastOffset = 0,
     lastDawn = 0
   const morning = new T.Color('#fff0bf'),
     morningSky = new T.Color('#c4c9fb')
-  function light(t: number, offset = 0, dawn = 0, automatic = false) {
-    if (t === last && offset === lastOffset && dawn === lastDawn) return
+  function light(t: number, offset = 0, dawn = 0, automatic = false, cloud = 0) {
+    if (t === last && offset === lastOffset && dawn === lastDawn && lastCloud === cloud) return
+    lastCloud = cloud
     last = t
     lastOffset = offset
     lastDawn = dawn
@@ -51,6 +54,8 @@ export function studio(canvas: HTMLCanvasElement) {
     sun.color.copy(palette('#ffe4c2', '#ff9941', '#739cff', t))
     sun.color.lerp(morning, dawn * 0.62)
     sun.intensity = 2.82 - 0.28 * dusk - 1.89 * night
+    sun.intensity *= 1 - 0.57 * cloud
+    sky.intensity += 0.13 * cloud
     sunOffset.set(
       -94 - 30 * dusk + offset * 77 + dawn * 101,
       145 - 94 * dusk,
@@ -74,6 +79,10 @@ export function studio(canvas: HTMLCanvasElement) {
     flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const material = new T.ShaderMaterial({
     uniforms: {
+      unproject: { value: new T.Matrix4() },
+      air: { value: new T.Vector3() },
+      aspect: { value: 1 },
+      golden: { value: 0 },
       picture: { value: target.texture },
       depth: { value: target.depthTexture },
       pixel: { value: new T.Vector2() },
@@ -88,6 +97,7 @@ export function studio(canvas: HTMLCanvasElement) {
   uniform float weight, night;
   float d(vec2 a){return texture2D(depth,a).r*${far - near}-${cameraDistance - near};}
   vec3 c(vec2 a){return texture2D(picture,a).rgb;}
+  ${rainShader}
   void main(){
     vec2 x=vec2(pixel.x,0.),y=vec2(0.,pixel.y);
     vec3 col=c(v);
@@ -109,6 +119,7 @@ export function studio(canvas: HTMLCanvasElement) {
     vec3 edgeLight=abs(c(v+2.*x)-c(v-2.*x))+abs(c(v+2.*y)-c(v-2.*y));
     col*=1.-smoothstep(.21,1.27,length(edgeLight))*(.067+brush*.058);
     float scratch=fract(81.74*fract(dot(floor(gl_FragCoord.xy*vec2(.22,.62)),vec2(.008873,.077712))));
+    col=forecast(col,v);
     col+=noise*.067+brush*.044;
     col-=.105*step(.956,scratch)*(.15+seam+rim);
     col+=vec3(.018,.019,.006)*(1.-night);
@@ -131,7 +142,11 @@ export function studio(canvas: HTMLCanvasElement) {
     renderer.shadowMap.needsUpdate = true
   }
   let shadowTime = -1
-  function render(t: number, focus: T.Vector3) {
+  function render(t: number, focus: T.Vector3, seconds = 0, cloud = 0, rain = 0) {
+    camera.updateMatrixWorld()
+    material.uniforms.unproject.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse)
+    material.uniforms.air.value.set(cloud, rain, seconds % 10000)
+    material.uniforms.aspect.value = camera.right / camera.top
     // Recenter the shadow camera at street intervals, preserving the sun direction.
     const x = Math.round(focus.x / 24) * 24,
       z = Math.round(focus.z / 24) * 24
@@ -145,6 +160,7 @@ export function studio(canvas: HTMLCanvasElement) {
       shadowTime = now
       renderer.shadowMap.needsUpdate = true
     }
+    material.uniforms.golden.value = 0.68 * Math.max(0, 1 - Math.abs(t - 1))
     material.uniforms.night.value = Math.max(0, t - 1)
     renderer.setRenderTarget(target)
     renderer.render(scene, camera)

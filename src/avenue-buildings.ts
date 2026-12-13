@@ -4,6 +4,7 @@ const cream = '#fff0d0',
   ink = '#283550',
   coral = '#ff5562',
   gold = '#ffbc38',
+  pinkSorbet = '#e989a8',
   aqua = '#27c5bc'
 const facades = [
   ['#65d1c0', '#ffddaa', '#176787', 'RIVA'],
@@ -79,6 +80,40 @@ export function buildLot(
   }
   box(0, 2.95, 0, W + 1.29, 0.23, D + 1.29, cream)
   box(0, 3.13, 0, W + 1.16, 0.18, D + 1.16, rail)
+  // Keep the pavement clear. Inside each bay, a painted display sits
+  // between the mullions and under the lip of the shop canopy.
+  const street = face * (D * 0.5 + 0.071)
+  const food = type === 5 || type === 7 || type === 8
+  for (const s of sides) {
+    const display = s * (W * 0.25 + 0.24)
+    box(display, 2.37, street, W * 0.5 - 1.42, 0.14, 0.135, cream)
+    box(display, 1.51, street, 0.067, 1.87, 0.127, rail)
+    box(s * 0.166, 1.26, street + face * 0.11, 0.055, 0.51, 0.088, gold)
+    if (food) {
+      box(display, 0.73, street + face * 0.068, W * 0.5 - 1.43, 0.46, 0.222, '#a7594e')
+      for (let j = -1; j <= 1; j++)
+        k.ball(
+          x + display + 0.63 * j,
+          1.15,
+          z + street + 0.123 * face,
+          0.279,
+          0.229,
+          0.167,
+          type === 7
+            ? '#e5934e'
+            : type === 5
+              ? [pinkSorbet, cream, '#68cca8'][j + 1]
+              : j === 0
+                ? '#80a24c'
+                : coral,
+        )
+    }
+  }
+  if ((food || hotel) && !signed) {
+    const span = Math.min(W * 0.61, 5.33)
+    box(0, 3.37, street + 0.445 * face, span + 0.18, 0.918, 0.224, ink)
+    k.sign(x, 3.49, z + street + 0.571 * face, span, 0.79, name, cream, ink, face > 0 ? 0 : Math.PI)
+  }
   if (type === 5 || type === 8) {
     for (const sign of sides) {
       const n = 13,
@@ -177,6 +212,25 @@ export function buildLot(
         }
       }
       if (office) box(0, bottom + 2.64, 0, a + 0.04, 0.47, b + 0.04, '#58abc1')
+      // A few half-drawn fabric blinds and sun hoods break up the window grid.
+      if (!hotel && type !== 6 && (floor + alternate) % 2 === 0) {
+        const side = (floor + style) % 3 === 1 ? -1 : 1
+        const pane = (a - rib) / nx
+        const u = (0.5 + ((floor + alternate) % nx) - nx * 0.5) * pane
+        const drop = 0.31 + 0.13 * ((floor + style) % 6)
+        box(
+          u,
+          bottom + slab - 0.18 - drop * 0.5,
+          side * (b / 2 + 0.078),
+          pane - rib - 0.053,
+          drop,
+          0.071,
+          office ? '#92bece' : (floor + type) % 3 ? cream : rail,
+        )
+        if (!office) box(u, bottom + slab - 0.165, side * (b / 2 + 0.23), pane - rib + 0.28, 0.103, 0.648, rail)
+        const v = ((((style + floor) % nz) + 0.5) / nz - 0.5) * (b - rib)
+        box(side * (a / 2 + 0.093), bottom + slab - 0.36, v, 0.112, 0.58, (b - rib) / nz - rib - 0.064, cream)
+      }
       if (corner) {
         for (const sign of sides) {
           const u = sign * (a / 2 - 1.19),
@@ -191,6 +245,57 @@ export function buildLot(
     box(0, end * slab - 0.26, 0, a + 0.43, 0.32, b + 0.43, rail)
   }
   box(0, top + 0.14, 0, towerW, 0.18, towerD, roof)
+  // Full-height features give each block a recognizable profile at street
+  // level. These add no extra materials or draw calls to the sliding grid.
+  if (type === 7) {
+    // A wrought-iron escape on the narrow brick tenements.
+    const u = W * 0.19,
+      v = face * (D / 2 + 0.45)
+    for (let i = 1; i < floors; i++) {
+      const h = i * slab
+      box(u, h, v, 3.74, 0.14, 0.87, ink)
+      box(u, h + 0.92, v + face * 0.398, 3.76, 0.083, 0.11, ink)
+      for (const sign of sides) box(u + sign * 1.72, h + 0.49, v + face * 0.397, 0.083, 0.87, 0.092, ink)
+      if (i === floors - 1) continue
+      const slope = i % 2 ? 1 : -1
+      k.box(
+        x + u,
+        0.12 + h + slab * 0.5,
+        z + v,
+        Math.hypot(3.23, slab),
+        0.136,
+        0.53,
+        ink,
+        0,
+        0,
+        slope * Math.atan2(slab, 3.23),
+      )
+    }
+  } else if (office) {
+    // Vertical ceramic sun fins catching the light on alternating returns.
+    for (let j = -2; j <= 2; j++) {
+      const u = face * (W * 0.5 + 0.23)
+      k.box(x + u, (top + 3) / 2 + 0.12, z + j * D * 0.145, 0.84, top - 3, 0.115, j % 2 ? rail : cream, 0.37)
+    }
+    for (const s of sides) glow(s * W * 0.452, (top + 3) / 2, face * (D * 0.5 + 0.122), 0.098, top - 3, 0.11, rail)
+  } else if (hotel || type === 6) {
+    const u = face * (W / 2 + 0.36),
+      v = D * 0.26
+    const rise = slab * split - 3.36
+    box(u, 3.29 + rise / 2, v, 0.65, rise, 0.64, ink)
+    for (const s of sides) glow(u + s * 0.243, 3.32 + rise / 2, v + 0.334, 0.068, rise, 0.09, rail)
+    const count = Math.min(10, Math.floor(rise * 0.9))
+    for (let i = 0; i < count; i++)
+      glow(u, 3.78 + (i * (rise - 0.51)) / count, v + 0.34, 0.285, 0.16, 0.092, cream)
+  } else if (type === 8 || type === 5) {
+    for (const s of sides) {
+      const v = s * (D / 2 + 0.948)
+      for (let j = -6; j <= 6; j++) {
+        const span = (W + 0.68) / 13
+        box(span * j, 2.332, v, span, 0.222, 0.103, j % 2 ? cream : rail)
+      }
+    }
+  }
   for (const sign of sides) {
     box(0, top + 0.412, sign * (towerD * 0.5 - 0.04), towerW, 0.44, 0.18, plaster)
     box(sign * (towerW * 0.5 - 0.04), top + 0.416, 0, 0.18, 0.44, towerD - 0.31, plaster)
@@ -251,6 +356,8 @@ export function buildLot(
   if ((hotel || corner) && style % 7 < 4) {
     box(0, top + 0.35, 0, towerW * 0.74, 0.32, towerD * 0.55, cream)
     box(0, top + 0.517, 0, towerW * 0.74 - 0.43, 0.06, towerD * 0.55 - 0.43, aqua)
+    for (let j = -2; j <= 2; j++)
+      box(towerW * j * 0.128, top + 0.556, 0.36 * Math.sin(7 * j + style), towerW * 0.077, 0.016, 0.095, '#9de8ca')
     for (const sign of sides) {
       const dz = sign * towerD * 0.366
       const railX = towerW * 0.37 - 0.15,
@@ -260,7 +367,10 @@ export function buildLot(
       box(railX - 0.18, top + 1.09, railZ, 0.45, 0.07, 0.074, cream)
       disk(-u * sign, top + 1.17, dz, 0.055, 1.9, ink)
       k.cyl(x - u * sign, top + 2.34, z + dz, 0.15, 1, 0.43, sign > 0 ? coral : gold, 12)
-      for (const offset of [-0.36, 0.36]) box(u * sign + offset, top + 0.4, dz, 0.57, 0.32, 1.09, cream)
+      for (const offset of [-0.36, 0.36]) {
+        box(u * sign + offset, top + 0.4, dz, 0.57, 0.32, 1.09, cream)
+        box(u * sign + offset, top + 0.595, dz + 0.14 * sign, 0.41, 0.079, 0.7, sign > 0 ? coral : gold)
+      }
     }
   } else if (corner || hotel) {
     // A small covered garden lounge above the balconies.
@@ -302,6 +412,23 @@ export function buildLot(
     box(0, top + rise - 0.8, 0, towerW * 0.62, 0.87, towerD * 0.55, glass)
     box(0, top + rise + 0.12, 0, towerW * 0.66, 0.24, towerD * 0.59, cream)
     if (deco) box(0, top + rise + 0.73, 0, towerW * 0.41, 1.1, towerD * 0.36, rail)
+    if (office && alternate % 2) {
+      for (const dx of sides)
+        for (let j = -1; j <= 1; j++) {
+          k.box(
+            x + dx * towerW * 0.152,
+            top + rise + 0.638,
+            z + j * towerD * 0.153,
+            towerW * 0.265,
+            0.12,
+            towerD * 0.144,
+            j % 2 ? '#29486e' : '#31547c',
+            0,
+            0.25,
+          )
+        }
+      for (const dz of sides) box(0, top + rise + 0.34, dz * towerD * 0.177, towerW * 0.56, 0.27, 0.116, ink)
+    }
     for (const sign of sides) {
       const dz = sign * towerD * 0.385
       for (const side of sides) {
@@ -324,6 +451,8 @@ export function buildLot(
       disk(u, top + 3.97, v, 1.41, 3.09, '#cc815e')
       for (const height of [2.75, 4.32, 5.25]) disk(u, top + height, v, 1.45, 0.103, ink)
       k.cyl(x + u, top + 5.99, z + v, 0.24, 1.65, 0.73, '#754555', 12)
+      for (const dx of sides) box(u + dx * 0.29, top + 3.03, v + 1.48, 0.081, 5.62, 0.084, cream)
+      for (let j = 0; j < 8; j++) box(u, top + 1.16 + j * 0.58, v + 1.48, 0.63, 0.064, 0.075, cream)
     } else {
       box(0, top + 0.5, v, towerW * 0.81, 0.64, 1.65, '#cd6853')
       for (let i = -3; i <= 3; i++)
@@ -348,9 +477,30 @@ export function buildLot(
         box(0, top + 3.06, v + sign * 0.85, towerW * 0.7, 0.13, 0.13, ink)
       }
     }
-    for (const sign of sides) {
-      box(u + sign * 0.74, top + 0.64, -v, 1.37, 0.86, 1.75, '#b3afb2')
-      disk(u + sign * 0.74, top + 1.11, -v, 0.48, 0.14, ink)
-    }
+    if (alternate % 4 === 1 || type === 6) {
+      // Laundry clipped between steel posts on the service terrace.
+      const length = Math.min(4, towerW * 0.42)
+      for (const s of sides) box(u + (s * length) / 2, top + 1.21, -v, 0.08, 2.06, 0.08, ink)
+      box(u, top + 2.184, -v, length, 0.038, 0.042, ink)
+      for (let i = 0; i < 4; i++) {
+        const h = 0.73 + 0.16 * ((style + i) % 4)
+        k.box(
+          x + u + (length * (i - 1.5)) / 4,
+          top + 2.276 - h * 0.5,
+          z - v + 0.08,
+          length * 0.201,
+          h,
+          0.048,
+          [cream, coral, aqua, gold][(style + i) % 4],
+          0,
+          -0.165,
+        )
+      }
+    } else
+      for (const sign of sides) {
+        box(u + sign * 0.74, top + 0.64, -v, 1.37, 0.86, 1.75, '#b3afb2')
+        disk(u + sign * 0.74, top + 1.11, -v, 0.48, 0.14, ink)
+        disk(u + sign * 0.74, top + 1.178, -v, 0.144, 0.105, cream)
+      }
   }
 }

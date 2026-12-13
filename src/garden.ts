@@ -1,5 +1,6 @@
 import { Kit } from './kit'
 export function gardens(k: Kit) {
+  gardenEntry(k)
   function tree(x: number, z: number, h: number) {
     k.rod(x, 0.15, z, x + 0.14, h * 0.76, z + 0.11, 0.138, '#5b3937')
     const r = h * 0.37
@@ -83,4 +84,45 @@ export function gardens(k: Kit) {
     if (i < 14) tree(83, z, 4 + k.rnd() * 2)
     else shrub(83, z, 1.6)
   }
+}
+
+// The hotel quarter's public beach stair. Each glazed riser follows the
+// existing 18-step run down to sand, leaving the treads and handrails free.
+function gardenEntry(k: Kit) {
+  const cream = '#ffefc6',
+    sea = '#008987',
+    ink = '#234060',
+    gold = '#ffbb36'
+  const centre = -14
+  for (let n = 0; n < 18; n++) {
+    const z = -56.15 - n * 0.295 - 0.164
+    const y = 0.08 - ((n + 0.5) * 3.23) / 18
+    k.box(centre, y, z, 3.864, 0.148, 0.018, n % 2 ? sea : '#35b8ae')
+    for (let i = -4; i <= 4; i++) {
+      const x = centre + i * 0.419
+      k.box(x, y, z - 0.013, 0.085, 0.085, 0.016, (n + i) % 3 ? cream : gold, 0, 0, Math.PI / 4)
+    }
+  }
+  for (const d of [-1, 1]) {
+    const x = centre + 2.24 * d
+    const z = -55.84
+    k.box(x, 0.72, z, 0.439, 1.44, 0.455, '#f67b60')
+    for (const h of [0.31, 1.16, 1.356]) k.box(x, h, z, 0.534, 0.088, 0.546, cream)
+    k.box(x, 1.472, z, 0.431, 0.112, 0.43, ink)
+    k.glow(x, 1.765, z, 0.324, 0.469, 0.319, cream)
+    for (const dx of [-1, 1])
+      for (const dz of [-1, 1]) k.box(x + dx * 0.162, 1.765, z + dz * 0.162, 0.036, 0.482, 0.036, ink)
+    k.box(x, 2.036, z, 0.54, 0.093, 0.535, ink)
+    k.box(x, 2.128, z, 0.389, 0.114, 0.394, sea)
+    k.ball(x, 2.222, z, 0.089, 0.096, 0.089, gold)
+    // Cream bands along the wall connect the lamps to a tiled name plaque.
+    for (const h of [-0.36, -1.792]) k.box(centre + 5.1 * d, h, -56.042, 6.2, 0.086, 0.116, cream)
+    for (let i = 0; i < 12; i++) {
+      const u = centre + (2.485 + i * 0.479) * d
+      k.box(u, -2.19, -56.024, 0.257, 0.257, 0.084, sea, 0, 0, Math.PI / 4)
+      k.box(u, -2.19, -56.088, 0.124, 0.124, 0.052, cream, 0, 0, Math.PI / 4)
+    }
+  }
+  k.box(-8.96, -1.074, -56.069, 5.588, 1.021, 0.135, cream)
+  k.sign(-8.96, -1.074, -56.148, 5.389, 0.839, 'PALM GARDENS', cream, sea, Math.PI)
 }

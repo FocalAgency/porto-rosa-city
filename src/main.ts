@@ -1,4 +1,9 @@
+import { photoBooth, savePng } from './souvenir'
+import { radio } from './radio'
 import { skyTime, dayLength } from './daylight'
+import { cityHour, clockAt, clockText, weatherAt, readCard } from './calendar'
+import { postmarks } from './postmarks'
+import { islands } from './islands'
 import { harbour } from './harbour'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -16,7 +21,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const { clamp, degToRad: rad, radToDeg: deg } = T.MathUtils
 type Subject = 'taxi' | 'boat' | 'gull'
 const labels = { taxi: 'Yellow taxi', boat: 'Speedboat', gull: 'Seagull' }
-const duration = 86
+const duration = 132
 const rideHint = 'Open the city menu and press play'
 const paint = () =>
   new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
@@ -28,8 +33,32 @@ async function stage(percent: number, label: string) {
 }
 async function start() {
   harbour()
+  const card = readCard(location.hash)
+  window.addEventListener('hashchange', () => {
+    if (readCard(location.hash)) location.reload()
+  })
+  let prepared = false
+  const openViews = toolbar((i) => {
+    if (prepared) daylight(i)
+  }, card?.preset ?? -1)
+  const sound = radio()
+  const booth = photoBooth()
   await stage(5, 'Opening Porto Rosa')
   await (byId('cover') as HTMLImageElement).decode()
+  // On browsers requiring a gesture, the one Start click unlocks the
+  // soundtrack before the 3D build and opens the city when it is ready.
+  const enter = byId('enter')
+  const intro = sound.waitForStart()
+  let enterWhenReady = false
+  if (intro) {
+    byId('loading').hidden = true
+    byId('enterLabel').textContent = 'Start'
+    enter.hidden = false
+    enterWhenReady = await intro
+    enter.hidden = true
+    byId('enterLabel').textContent = 'Enter city'
+    byId('loading').hidden = false
+  }
   await stage(12, 'Preparing the harbour')
   const { renderer, scene, camera, resize, render, light } = studio(canvas)
   const land = new Kit(864),
@@ -40,6 +69,7 @@ async function start() {
   const centre = city(scene)
   await stage(42, 'Opening the coast')
   const districts = neighbourhoods(scene, renderer)
+  const archipelago = islands(scene)
   await stage(54, 'Starting city traffic')
   const life = await createLife(scene)
   await stage(68, 'Setting up the camera')
@@ -52,13 +82,14 @@ async function start() {
   controls.rotateSpeed = 0.65
   controls.screenSpacePanning = false
   const target = controls.target
-  let elapsed = 0,
-    moving = !reduced,
+  const seed = card?.seed ?? (Math.random() * 4294967296) >>> 0
+  let elapsed = card?.time ?? 0,
+    moving = !reduced && !card,
     lighting = 0,
     goal = -1,
     dawn = 0,
     sun = 0,
-    clock = 0,
+    clock = card?.clock ?? clockAt(0),
     hand = -1
   let tour = false,
     running = false,
@@ -86,7 +117,7 @@ async function start() {
     const w = scaled * ratio
     Object.assign(camera, { left: -w / 2, right: w / 2, top: scaled / 2, bottom: -scaled / 2 })
     controls.minZoom = 1 / 1.45
-    controls.maxZoom = 100 / 9
+    controls.maxZoom = 100 / 5
     camera.updateProjectionMatrix()
     resize()
     if (!controls.enabled && byId('entry').classList.contains('ready')) drawCity()
@@ -144,11 +175,17 @@ async function start() {
     glide = undefined
     dirty = true
   }
-  function choose(i: number) {
+  function choose(i: number, focus?: readonly number[]) {
     dismiss(true)
+    book.stop()
     release()
     place(i)
-    transition(frames[i])
+    const next: Frame = [...frames[i]]
+    if (focus && innerWidth / innerHeight < 0.82) {
+      next[0] += (focus[0] - next[0]) * 0.68
+      next[2] += (focus[2] - next[2]) * 0.68
+    }
+    transition(next)
   }
   function rideFrame(s: Subject): Frame {
     const p = selectedId === undefined ? life[s] : life.position(selectedId)
@@ -172,7 +209,7 @@ async function start() {
     dirty = true
   }
   function seek() {
-    const i = Math.round(progress * 8) % 8
+    const i = Math.round(progress * frames.length) % frames.length
     if (i !== active) place(i)
     input('seek').value = String(Math.round(progress * 1000))
     pose(tourPosition(progress))
@@ -189,9 +226,19 @@ async function start() {
     running = !running
     tourUI()
   }
+  function updateHand() {
+    const tick = Math.floor(cityHour(clock) * 5)
+    if (tick !== hand) {
+      hand = tick
+      byId('autoLight').style.setProperty('--clock', hand * 3 + 'deg')
+    }
+  }
   function daylight(i: number) {
     goal = i
-    if (reduced) {
+    if (i === -2) clock = clockAt(input('localHour').valueAsNumber / 60)
+    if (i >= 0) clock = [8, 38, 61][i]
+    updateHand()
+    if (reduced || !controls.enabled || i === -2) {
       const sample = skyTime(clock)
       lighting = i < 0 ? sample.light : i
       sun = i < 0 ? sample.sun : 0
@@ -226,6 +273,7 @@ async function start() {
     hint.hidden = true
   }
   function flash(message: string) {
+    byId('announce').textContent = message
     const h = byId('hint')
     h.textContent = message
     h.hidden = false
@@ -234,26 +282,42 @@ async function start() {
       h.hidden = true
     }, 2500)
   }
-  function save() {
-    canvas.toBlob((blob) => {
-      if (!blob) return
-      const link = document.createElement('a')
-      link.download =
-        'Porto Rosa - ' +
-        byId('place').textContent +
-        ' - ' +
-        (goal < 0 ? 'Showcase' : ['Day', 'Sunset', 'Night'][goal]) +
-        '.png'
-      link.href = URL.createObjectURL(blob)
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 8000)
-    }, 'image/png')
+  function postcard(ticket = false, celebrate = false) {
+    dismiss()
+    booth.show({
+      scene: canvas,
+      place: byId('place').textContent || 'Porto Rosa',
+      stamp: clockText(cityHour(clock)) + '  ·  ' + forecast.textContent,
+      gold: book.complete(),
+      ticket,
+      celebrate,
+    })
   }
-  const openViews = toolbar(daylight)
+  prepared = true
+  if (card?.preset === -2) input('localHour').value = String(Math.round(cityHour(clock) * 60) % 1440)
+  daylight(card?.preset ?? -1)
+  const book = postmarks(choose, flash, (district) => {
+    // A direct pick on the canvas can clear the previously selected place.
+    place(district)
+    byId('hint').hidden = true
+    postcard(true, true)
+  })
+  const weather = input('weather')
+  weather.value = String(card?.weather ?? 0)
+  weather.onchange = () => {
+    dirty = true
+  }
+  const hourLabel = byId('hourLabel')
+  const hourInput = input('localHour')
+  const forecast = byId('forecast')
+  let skyState = weatherAt(elapsed, seed, Number(weather.value))
   const activity = input('activity')
+  activity.value = String(card?.activity ?? 60)
   fit()
-  pose(frames[0])
-  place(0)
+  pose(card?.frame ?? frames[0])
+  const initialView = card ? frames.findIndex((f) => f.every((v, j) => Math.abs(v - card.frame[j]) < 0.001)) : 0
+  place(initialView)
+  if (initialView >= 8) byId('districtTab').click()
   setMoving(moving)
   names.forEach((_, i) => (byId('view' + i).onclick = () => choose(i)))
   byId('in').onclick = () => zoom(1.26)
@@ -279,7 +343,12 @@ async function start() {
     dismiss(true)
   }
   byId('photo').onclick = () => mode('photo')
-  byId('save').onclick = save
+  byId('reward').onclick = () => postcard(true)
+  byId('save').onclick = () => {
+    const light = goal < 0 ? 'Showcase' : ['Day', 'Sunset', 'Night'][goal]
+    savePng(canvas, byId('place').textContent + ' - ' + light, flash)
+  }
+  byId('print').onclick = () => postcard()
   byId('exit').onclick = () => mode('normal')
   byId('hide').onclick = () => mode('hidden-ui')
   input('seek').oninput = () => {
@@ -316,6 +385,7 @@ async function start() {
   ].map(([x, y, z, w, h, d]) => new T.Box3().setFromCenterAndSize(new T.Vector3(x, y, z), new T.Vector3(w, h, d)))
   const movingMeshes = scene.children.filter((m) => m.userData.life)
   function pick(x: number, y: number) {
+    if (book.hit(x, y)) return
     camera.updateMatrixWorld()
     ray.setFromCamera(new T.Vector2((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight), camera)
     const hits = ray.intersectObjects(movingMeshes, false)
@@ -371,7 +441,7 @@ async function start() {
     camera.position.add(limits.subVectors(target, limits))
   }
   window.addEventListener('keydown', (e) => {
-    if (!controls.enabled) return
+    if (!controls.enabled || booth.isOpen()) return
     if (e.altKey || e.metaKey || e.ctrlKey) return
     const key = e.key.toLowerCase()
     if (key === 'escape') {
@@ -412,30 +482,61 @@ async function start() {
     }
   })
   function syncWorld() {
-    waterfront.animate(elapsed)
-    centre.animate(elapsed)
+    const hour = cityHour(clock)
+    const text = clockText(hour)
+    if (hourLabel.textContent !== text) {
+      hourLabel.textContent = text
+      hourInput.setAttribute('aria-valuetext', text)
+    }
+    if (goal !== -2) hourInput.value = String(Math.round(hour * 60) % 1440)
+
+    const outlook =
+      skyState.rain > 0.12 ? 'Passing showers' : skyState.cloud > 0.45 ? 'Cloud cover' : 'Clear skies'
+    if (forecast.textContent !== outlook) forecast.textContent = outlook
+    const density = activity.valueAsNumber / 100
+    const { rain } = skyState
+    life.sample(elapsed, hour, rain, seed)
+    archipelago(elapsed, hour, density, rain, seed, camera)
+    waterfront.animate(elapsed, water.attendance(hour, rain, density))
+    centre.animate(elapsed, hour, rain, density)
     const { radius, tiles } = districts(
       target,
       camera,
       controls.getAzimuthalAngle(),
       controls.getPolarAngle(),
       elapsed,
+      hour,
+      density,
+      rain,
+      seed,
     )
     water(elapsed, lighting, target.x, target.z)
-    const density = activity.valueAsNumber / 100
     life.update(elapsed, density, target.x, radius, target.z, tracking === 'taxi' ? selectedId : undefined, tiles)
+    sound.move({
+      x: target.x,
+      z: target.z,
+      rain,
+      hour,
+      density,
+      angle: controls.getAzimuthalAngle(),
+      span: 100 / camera.zoom,
+      traffic: life.trafficAudio,
+      moving,
+    })
   }
   function drawCity() {
     syncWorld()
-    render(lighting, target)
+    render(lighting, target, elapsed, skyState.cloud, skyState.rain)
+    book.project(camera, 100 / camera.zoom, Boolean(glide || tracking || tour))
   }
   let previous = performance.now()
   function loop(now: number) {
     requestAnimationFrame(loop)
     const dt = clamp((now - previous) / 1000, 0, 0.125)
     previous = now
+    if (booth.isOpen()) return
     if (moving) elapsed += dt
-    if (goal < 0 && moving) clock = (clock + dt) % dayLength
+    if (goal === -1 && moving) clock = (clock + dt) % dayLength
     const sky = goal < 0 ? skyTime(clock) : { light: goal, sun: 0, dawn: 0 }
     if (!dirty && !moving && !glide && !running && lighting === sky.light && sun === sky.sun && dawn === sky.dawn)
       return
@@ -443,14 +544,16 @@ async function start() {
     lighting = approach(lighting, sky.light)
     sun = approach(sun, sky.sun)
     dawn = approach(dawn, sky.dawn)
-    const tick = Math.floor((clock / dayLength) * 120)
-    if (tick !== hand) {
-      hand = tick
-      byId('autoLight').style.setProperty('--clock', hand * 3 + 'deg')
+    updateHand()
+    const autoAdvance = goal === -1 && moving && lighting === sky.light && sun === sky.sun && dawn === sky.dawn
+    const front = weatherAt(elapsed, seed, Number(weather.value))
+    if (!moving || reduced || goal === -2) skyState = front
+    else {
+      skyState.cloud = approach(skyState.cloud, front.cloud)
+      skyState.rain = approach(skyState.rain, front.rain)
     }
-    const autoAdvance = goal < 0 && moving && lighting === sky.light && sun === sky.sun && dawn === sky.dawn
-    light(lighting, sun, dawn, autoAdvance)
-    life.sample(elapsed)
+    light(lighting, sun, dawn, autoAdvance, skyState.cloud)
+    life.sample(elapsed, cityHour(clock), skyState.rain, seed)
     if (glide) {
       const t = clamp((now - glide.start) / glide.length, 0, 1)
       const dest = tracking ? rideFrame(tracking) : glide.to
@@ -486,6 +589,7 @@ async function start() {
   renderer.debug.onShaderError = () => {
     shaderFailed = true
   }
+  light(lighting, sun, dawn, false, skyState.cloud)
   syncWorld()
   await renderer.compileAsync(scene, camera)
   await stage(92, 'Drawing the first view')
@@ -511,11 +615,10 @@ async function start() {
   await stage(100, 'City ready')
   byId('entry').classList.add('ready')
   byId('loading').hidden = true
-  const enter = byId('enter')
-  enter.hidden = false
   const begin = () => {
     if (controls.enabled) return
     controls.enabled = true
+    sound.enter()
     window.removeEventListener('keydown', enterKey)
     if (document.activeElement === enter) enter.blur()
     const entry = byId('entry')
@@ -523,7 +626,8 @@ async function start() {
     byId('controls').inert = false
     canvas.inert = false
     document.body.dataset.ready = 'true'
-    openViews()
+    if (!card) openViews()
+    else flash('Postcard opened · Press play to explore')
     if (reduced) entry.remove()
     else {
       entry.classList.add('leaving')
@@ -533,11 +637,16 @@ async function start() {
     loop(previous)
   }
   const enterKey = (e: KeyboardEvent) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !(e.target as Element).closest('#welcomeRadio')) {
       e.preventDefault()
       begin()
     }
   }
+  if (enterWhenReady) {
+    begin()
+    return
+  }
+  enter.hidden = false
   enter.onclick = begin
   window.addEventListener('keydown', enterKey)
 }

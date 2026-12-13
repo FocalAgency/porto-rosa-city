@@ -3,6 +3,7 @@ import type { Kit } from './kit'
 import { beachLine, ocean, shore, strand } from './ocean'
 import { width } from './district-grid'
 import { gardenPath as path } from './walks'
+import { demandAt } from './street'
 
 const cream = '#fff3cf',
   gold = '#ffb529',
@@ -171,54 +172,256 @@ function fountain(k: Kit) {
   }
 }
 
-export function visitor(k: Kit, x: number, y: number, z: number, i: number, swimming = false) {
-  const skin = skins[i % 4],
-    suit = swimsuits[i % 6],
-    hair = i % 3 === 0 ? '#603530' : '#2a2540'
-  const sign = i % 2 === 0 ? -1 : 1
-  const phase = x * 2.1 + z + i
-  if (!swimming) {
-    for (const u of [-1, 1])
-      k.rod(x + 0.081 * u, y + 0.8, z, x + u * 0.103, y + 0.044, z - 0.146 * u * sign, 0.086, skin)
-    k.cyl(x, y + 0.835, z, 0.167, 0.214, 0.282, i % 3 === 1 ? suit : navy, 7)
+export type ResortPose =
+  'idle' | 'lookout' | 'seated' | 'lounge' | 'float' | 'swim' | 'walk' | 'skipper' | 'gondola'
+const directions = [-1, 1]
+const hairShades = ['#30232f', '#a55035', '#312334', '#e39b4b', '#492934', '#2a2532', '#643632', '#774337']
+
+// Characters face local −Z. Build the hair, facial features and sunwear in
+// the same joint so no accessory slides when the visitor looks around.
+function portrait(
+  k: Kit,
+  x: number,
+  y: number,
+  z: number,
+  i: number,
+  skin: string,
+  cloth: string,
+  pose: ResortPose,
+) {
+  const wet = pose === 'float' || pose === 'swim',
+    captain = pose === 'skipper'
+  const hair = hairShades[i % hairShades.length]
+  const glasses = wet || i % 3 === 1 || captain || pose === 'lookout'
+  const hat = captain || pose === 'lookout' ? 1 : wet ? 0 : i % 6
+  k.ball(x, y, z, 0.154, 0.193, 0.155, skin)
+  k.ball(x, y + 0.098, z + 0.019, 0.165, 0.128, 0.172, hair)
+  k.ball(x, y + 0.039, z + 0.081, 0.157, 0.157, 0.094, hair)
+  k.ball(x, y - 0.037, z - 0.141, 0.024, 0.031, 0.031, skin)
+  k.box(x, y - 0.083, z - 0.122, 0.058, 0.014, 0.022, '#903e40')
+  for (const s of directions) {
+    k.ball(x + s * 0.142, y - 0.012, z + 0.007, 0.033, 0.052, 0.032, skin)
+    const ex = x + s * 0.065
+    if (glasses) {
+      k.box(ex, y + 0.006, z - 0.136, 0.114, 0.078, 0.056, navy, 0.29 * -s)
+      k.box(ex - 0.016, y + 0.021, z - 0.164, 0.066, 0.012, 0.01, wet ? '#96f5ea' : '#9bb8ce', -0.29 * s)
+      k.box(x + s * 0.142, y + 0.011, z - 0.038, 0.018, 0.024, 0.141, navy)
+    } else {
+      k.ball(ex, y + 0.003, z - 0.129, 0.019, 0.024, 0.021, navy)
+      k.box(ex, y + 0.047, z - 0.118, 0.066, 0.015, 0.026, hair, -s * 0.29, 0, 0.086 * s)
+    }
+    if (!wet && hat === 2) k.ball(x + s * 0.149, y - 0.043, z - 0.011, 0.022, 0.031, 0.021, gold)
   }
-  // Feet remain planted as visitors turn, shift their weight or greet someone.
+  if (glasses) k.box(x, y + 0.021, z - 0.15, 0.044, 0.022, 0.022, navy)
+  if (hat === 1) {
+    k.cyl(x, y + 0.13, z, 0.251, 0.253, 0.035, cream, 12)
+    k.cyl(x, y + 0.19, z, 0.141, 0.171, 0.14, cream, 10)
+    k.cyl(x, y + 0.164, z, 0.172, 0.179, 0.047, captain ? navy : cloth, 10)
+  } else if (hat === 3) {
+    k.ball(x, y + 0.129, z, 0.179, 0.13, 0.187, cloth)
+    k.ball(x, y + 0.112, z - 0.151, 0.144, 0.026, 0.149, cream)
+    k.ball(x, y + 0.257, z, 0.031, 0.022, 0.031, cream)
+  } else if (hat === 2) {
+    k.ball(x, y + 0.155, z + 0.144, 0.112, 0.122, 0.118, hair)
+    k.ball(x, y + 0.175, z + 0.185, 0.113, 0.033, 0.122, cloth)
+  } else if (hat === 4) {
+    for (let j = -2; j <= 2; j++)
+      k.ball(x + 0.066 * j, y + 0.117 - 0.013 * j * j, z - 0.072, 0.074, 0.101, 0.078, hair)
+    k.ball(x, y - 0.022, z + 0.122, 0.18, 0.207, 0.088, hair)
+  } else if (wet) {
+    k.ball(x, y + 0.101, z + 0.026, 0.175, 0.148, 0.175, cloth)
+    k.box(x, y + 0.055, z + 0.121, 0.285, 0.036, 0.091, navy)
+  } else k.ball(x + 0.037, y + 0.108, z - 0.08, 0.116, 0.1, 0.091, hair)
+}
+
+export function visitor(
+  k: Kit,
+  x: number,
+  y: number,
+  z: number,
+  i: number,
+  pose: ResortPose = 'idle',
+  facing = Math.sin(i * 4.19 + x) * 1.05,
+  phase = x * 2.1 + z + i,
+) {
+  const wet = pose === 'swim' || pose === 'float',
+    walk = pose === 'walk',
+    sitting = pose === 'seated' || pose === 'gondola',
+    resting = pose === 'lounge'
+  const striped = i % 4 === 0,
+    uniform = pose === 'lookout' || pose === 'skipper'
+  const skin = skins[i % skins.length],
+    shirt = pose === 'lookout' ? rose : pose === 'skipper' ? cream : swimsuits[i % 6]
+  const shorts = uniform ? navy : i % 4 === 1 ? '#ed7558' : i % 4 === 2 ? '#426aa4' : navy
+  const dominant = i % 2 ? 1 : -1
+  const hip = y + (sitting ? 0.56 : resting ? 0.385 : 0.858)
+  const step = (t: number) => Math.sin(5.73 * t + phase)
   k.motion(
-    [x, y + 0.9, z],
-    (t, p) => {
-      p.rotation.y = 0.43 * Math.sin(phase + 0.91 * t)
-      p.rotation.z = 0.096 * Math.sin(phase + 1.37 * t)
+    [x, y, z],
+    (_, p) => {
+      p.rotation.y = facing
+      if (!wet && !sitting && !resting) p.scale.y = 0.941 + 0.026 * (i % 5)
     },
     () => {
-      k.ball(x, y + 1.58, z, 0.148, 0.186, 0.15, skin)
-      k.ball(x, y + 1.69, z - 0.026, 0.162, 0.111, 0.167, hair)
-      if (!swimming && i % 5 === 1) k.cyl(x, y + 1.725, z, 0.247, 0.266, 0.059, cream)
-      k.cyl(x, y + 1.18, z, 0.195, 0.14, 0.51, swimming || i % 3 === 1 ? skin : suit, 7)
-      for (const u of [-1, 1]) {
-        const shoulder: Vertex = [x + 0.175 * u, y + 1.37, z]
-        k.motion(
-          shoulder,
-          (t, p) => {
-            if (swimming) {
-              p.rotation.y = u * 0.84 * Math.sin(3.6 * t + phase)
-              p.rotation.z = u * 0.31 * Math.cos(3.6 * t + phase)
-            } else {
-              const wave = Math.max(0, Math.sin(t * 0.73 + phase)) ** 4
-              p.rotation.x = 0.26 * Math.sin(t * 1.64 + phase + u)
-              if (u === sign) p.rotation.z = u * wave * (1.92 + 0.33 * Math.sin(8 * t))
+      if (!wet && pose !== 'gondola') {
+        k.box(x, hip, z, 0.341, 0.179, 0.238, shorts)
+        for (const u of directions) {
+          const a = x + u * 0.098,
+            bend = resting || sitting
+          const knee = hip - (bend ? (resting ? -0.038 : 0.075) : 0.397)
+          const kz = z + (bend ? -0.37 : walk ? -0.036 : -0.033 - u * 0.064 * dominant)
+          const ankle = y + (resting ? 0.377 : 0.103)
+          const toe = z + (bend ? (resting ? -0.748 : -0.452) : walk ? 0 : -0.112 * u * dominant)
+          const leg = () => {
+            k.rod(a, hip, z, a, knee, kz, 0.081, skin)
+            k.rod(a, hip, z, a, hip + (knee - hip) * 0.57, z + (kz - z) * 0.57, 0.101, shorts)
+            k.ball(a, knee, kz, 0.079, 0.086, 0.081, skin)
+            const shin = () => {
+              k.rod(a, knee, kz, a, ankle, toe, 0.063, skin)
+              k.ball(a, knee + (ankle - knee) * 0.4, kz + (toe - kz) * 0.4, 0.076, 0.123, 0.079, skin)
+              k.box(a, ankle - 0.076, toe - 0.049, 0.147, 0.05, 0.269, navy)
+              k.ball(a, ankle - 0.021, toe - 0.052, 0.086, 0.073, 0.144, walk ? cream : skin)
+              k.box(a, ankle + 0.012, toe - 0.108, 0.15, 0.052, 0.084, walk ? shirt : cream)
             }
-          },
-          () =>
-            k.rod(
-              ...shoulder,
-              x + u * (swimming ? 0.57 : 0.26),
-              y + (swimming ? 1.25 : 0.89),
-              z + 0.167 * u * sign,
-              0.061,
-              skin,
-            ),
-        )
+            if (walk)
+              k.motion(
+                [a, knee, kz],
+                (t, p) => {
+                  p.rotation.x = -0.53 * Math.max(0, u * Math.cos(t * 5.73 + phase))
+                },
+                shin,
+              )
+            else shin()
+          }
+          if (walk)
+            k.motion(
+              [a, hip, z],
+              (t, p) => {
+                p.rotation.x = 0.441 * u * step(t)
+              },
+              leg,
+            )
+          else leg()
+        }
       }
+      k.motion(
+        [x, hip, z],
+        (t, p) => {
+          p.rotation.y = walk ? 0.112 * step(t) : 0.224 * Math.sin(phase + 0.92 * t)
+          p.rotation.z = wet ? 0.067 * Math.sin(phase + t * 2.17) : 0.038 * Math.sin(t + phase)
+          p.rotation.x = resting ? 0.49 : sitting ? -0.089 : 0
+        },
+        () => {
+          const chest = hip + 0.351,
+            shoulder = hip + 0.471
+          k.ball(x, chest, z, 0.231, 0.229, 0.156, shirt)
+          k.box(x, hip + 0.236, z, 0.349, 0.351, 0.229, shirt)
+          k.box(x, hip + 0.09, z, 0.368, 0.061, 0.249, striped || wet ? cream : shirt)
+          k.cyl(x, hip + 0.566, z, 0.074, 0.083, 0.17, skin, 8)
+          k.cyl(x, hip + 0.537, z, 0.122, 0.142, 0.047, cream, 8)
+          if (striped || uniform) {
+            for (const h of [0.22, 0.312]) k.box(x, hip + h, z, 0.366, 0.043, 0.264, cream)
+          }
+          if (!wet && i % 4 === 1) {
+            k.box(x - 0.111, chest, z - 0.133, 0.076, 0.085, 0.025, cream)
+            k.box(x - 0.111, chest + 0.035, z - 0.149, 0.083, 0.022, 0.013, gold)
+          }
+          if (!wet && walk && i % 3 === 0) {
+            k.box(x, chest - 0.046, z + 0.18, 0.306, 0.348, 0.154, shorts)
+            k.box(x, chest - 0.111, z + 0.263, 0.247, 0.107, 0.048, gold)
+            for (const s of directions)
+              k.rod(
+                x + s * 0.122,
+                chest + 0.157,
+                z + 0.121,
+                x + s * 0.122,
+                chest + 0.116,
+                z - 0.135,
+                0.028,
+                shorts,
+              )
+          }
+          k.motion(
+            [x, hip + 0.581, z],
+            (t, p) => {
+              p.rotation.y = uniform ? 0 : 0.34 * Math.sin(t * 0.79 + phase * 0.74)
+              p.rotation.x = resting || sitting ? -0.246 : 0.061 * Math.sin(t * 1.36 + phase)
+            },
+            () => portrait(k, x, hip + 0.728, z, i, skin, shirt, pose),
+          )
+          for (const u of directions) {
+            const a = x + u * 0.196
+            const waving = pose === 'idle' && u === dominant
+            const folded = sitting || resting
+            const wave = (t: number) => Math.max(0, Math.sin(t * 0.95 + phase)) ** 3
+            k.motion(
+              [a, shoulder, z],
+              (t, p) => {
+                if (wet) {
+                  p.rotation.z = u * (pose === 'float' ? 1.55 : 1.31 + 0.24 * Math.sin(t * 3.7 + phase))
+                  p.rotation.y =
+                    u * (pose === 'float' ? 0.21 * Math.cos(1.89 * t + phase) : 0.85 * Math.sin(t * 3.75 + phase))
+                } else if (folded) {
+                  p.rotation.x = sitting ? 0.39 : 0.22
+                  p.rotation.z = u * 0.144
+                } else if (pose === 'lookout' || pose === 'skipper') {
+                  p.rotation.x = 1.24
+                  p.rotation.z = -0.069 * u
+                } else {
+                  p.rotation.z = u * (0.146 + (waving ? 1.49 * wave(t) : 0))
+                  p.rotation.x = walk ? -0.48 * u * step(t) : 0.11 + 0.21 * Math.sin(t * 1.71 + phase + u)
+                }
+              },
+              () => {
+                const e = shoulder - 0.278
+                k.rod(a, shoulder, z, a, e, z, 0.067, skin)
+                k.ball(a, shoulder - 0.043, z, 0.089, 0.118, 0.098, shirt)
+                k.ball(a, e, z, 0.064, 0.069, 0.068, skin)
+                k.motion(
+                  [a, e, z],
+                  (t, p) => {
+                    if (wet) p.rotation.x = 0.22 + 0.16 * Math.cos(t * 2.12 + phase)
+                    else if (folded) p.rotation.x = sitting ? 1.18 : 1.63
+                    else if (pose === 'lookout' || pose === 'skipper') p.rotation.x = 1.53
+                    else {
+                      p.rotation.x = 0.23
+                      if (waving) p.rotation.z = u * wave(t) * (1.08 + 0.34 * Math.cos(9 * t))
+                    }
+                  },
+                  () => {
+                    k.rod(a, e, z, a, e - 0.237, z, 0.051, skin)
+                    k.ball(a, e - 0.277, z, 0.064, 0.092, 0.061, skin)
+                    if (i % 2 === 0 && u === -1) k.cyl(a, e - 0.201, z, 0.059, 0.059, 0.05, gold, 8)
+                  },
+                )
+              },
+            )
+          }
+          if (resting) {
+            for (const u of directions) {
+              k.box(
+                x + u * 0.115,
+                hip + 0.206,
+                z - 0.303,
+                0.237,
+                0.229,
+                0.035,
+                u < 0 ? navy : rose,
+                u * 0.186,
+                0.43,
+              )
+              k.box(x + u * 0.115, hip + 0.206, z - 0.283, 0.224, 0.209, 0.031, cream, u * 0.186, 0.43)
+            }
+          }
+          if (pose === 'lookout' || pose === 'skipper') {
+            for (const u of directions) {
+              k.cyl(x + u * 0.096, hip + 0.687, z - 0.351, 0.086, 0.1, 0.272, navy, 8, 0, Math.PI / 2)
+              k.cyl(x + u * 0.096, hip + 0.687, z - 0.492, 0.074, 0.074, 0.023, aqua, 8, 0, Math.PI / 2)
+            }
+            k.box(x, hip + 0.686, z - 0.288, 0.31, 0.059, 0.082, navy)
+          }
+        },
+      )
     },
   )
 }
@@ -236,7 +439,7 @@ function recliner(k: Kit, x: number, z: number, c: string) {
       k.rod(x + dx, y + 0.018, z + 0.48 * dir, x + dx, y + 0.25, z + 0.21 * dir, 0.032, navy)
 }
 
-function holiday(k: Kit) {
+function holiday(k: Kit, crowd: { turnout: number }) {
   let index = 0
   for (let x = -144; x < 140; x += 4.1 + k.rnd() * 2) {
     if (onPier(x) || !stepClear(x) || Math.abs(x - 5) < 4 || k.rnd() < 0.17) continue
@@ -244,11 +447,26 @@ function holiday(k: Kit) {
       z = Math.max(-63.3 - strand(x), shore(x) + 6.56) + k.rnd() * 0.58
     k.umbrella(x, sand, z, 1.55 + k.rnd() * 0.33, c)
     recliner(k, x - 0.85, z - 0.85, c)
+    const reading = (index * 0.724 + 0.14) % 1
+    k.motion(
+      [x, sand, z],
+      (_, p) => {
+        if (crowd.turnout < reading) p.position.y = -14
+      },
+      () => visitor(k, x - 0.85, sand, z - 0.57, index + 5, 'lounge', 0),
+    )
     if (index % 3 === 0) recliner(k, x + 0.85, z - 0.85, c)
     else {
       k.box(x + 0.86, sand + 0.024, z - 0.98, 0.91, 0.042, 1.87, c)
       for (const u of [-1, 1]) k.box(x + 0.86, sand + 0.049, z - 0.98 + u * 0.76, 0.92, 0.013, 0.106, cream)
-      visitor(k, x + 1.44, sand, z - 0.56, index)
+      const arrival = (index * 0.618 + 0.31) % 1
+      k.motion(
+        [x, sand, z],
+        (_, p) => {
+          if (arrival >= crowd.turnout) p.position.y = -14
+        },
+        () => visitor(k, x + 1.44, sand, z - 0.56, index),
+      )
     }
     if (index % 2 === 0) {
       k.cyl(x, sand + 0.4, z + 0.84, 0.36, 0.35, 0.069, cream)
@@ -268,6 +486,7 @@ function holiday(k: Kit) {
     k.motion(
       [x, -5, z],
       (t, p) => {
+        if ((i * 0.618 + 0.19) % 1 >= crowd.turnout) p.position.y = -14
         p.position.x = (ring ? 0.37 : 0.91) * Math.sin(0.66 * t + i)
         p.position.z = 0.37 * Math.cos(0.81 * t + x)
       },
@@ -279,7 +498,7 @@ function holiday(k: Kit) {
             p.rotation.x = 0.096 * Math.cos(2.1 * t + i)
           },
           () => {
-            visitor(k, x, -6.24, z, i, true)
+            visitor(k, x, -6.24, z, i, ring ? 'float' : 'swim')
             // Alternating coloured sections on the floats imply a curve even at postcard scale.
             if (ring) {
               for (let j = 0; j < 16; j++) {
@@ -459,13 +678,22 @@ function pier(k: Kit) {
   }
   // The moving pier visitors replace 15 seeded placements. Preserve the rest of the coastline.
   for (let i = 0; i < 15; i++) k.rnd()
-  for (const side of [-1, 1]) visitor(k, 34 + side * 2.81, -3.03, -100.7 + side * 0.83, 3 + side)
+  for (const side of directions)
+    visitor(
+      k,
+      34 + side * 2.81,
+      -3.03,
+      -100.7 + side * 0.83,
+      3 + side,
+      side < 0 ? 'skipper' : 'idle',
+      -0.41 * side,
+    )
   k.cyl(31.36, -0.54, -99.9, 0.057, 0.076, 5.04, cream)
   k.tri([31.36, 1.95, -99.9], [31.36, 1.1, -99.9], [29.4, 1.61, -99.7], rose)
   beacon(k)
 }
 
-function rescue(k: Kit) {
+function rescue(k: Kit, crowd: { turnout: number }) {
   const x = 5,
     z = -65.04
   for (const u of [-1, 1]) {
@@ -484,15 +712,60 @@ function rescue(k: Kit) {
     }
   k.box(x, 0.805, z, 3.6, 0.185, 3.26, aqua)
   k.box(x, 0.93, z, 3.47, 0.094, 3.12, gold)
+  // A lifeguard scans the bay from beside the rescue tower.
+  k.motion(
+    [x + 1.64, -1.219, z - 0.88],
+    (_, p) => {
+      if (crowd.turnout < 0.069) p.position.y = -10
+    },
+    () => visitor(k, x + 1.64, -1.219, z - 0.88, 4, 'lookout', -0.2),
+  )
+  for (const u of directions) {
+    k.rod(x + u * 1.82, -1.22, z + 1.61, x + u * 1.82, -0.56, z + 1.61, 0.041, navy)
+    k.rod(x + u * 1.82, -1.22, z - 1.61, x + u * 1.82, -0.56, z - 1.61, 0.041, navy)
+    k.rod(x + u * 1.82, -0.56, z - 1.61, x + u * 1.82, -0.56, z + 1.61, 0.044, cream)
+    for (let i = 0; i < 3; i++) k.box(x + u * 1.25, 0.279, z - 0.69 + 0.69 * i, 0.185, 0.77, 0.045, navy)
+  }
+  for (const side of directions)
+    k.rod(x + side * 1.82, -0.56, z - 1.61, x + side * 1.26, -0.56, z - 1.28, 0.046, cream)
+  // Life ring, roof hazard lamp, towel rail and striped rescue boards.
+  for (let i = 0; i < 16; i++) {
+    const a = (i * Math.PI) / 8,
+      b = a + Math.PI / 8
+    k.rod(
+      x - 1.51 + 0.32 * Math.cos(a),
+      -0.83 + 0.32 * Math.sin(a),
+      z - 1.69,
+      x - 1.51 + 0.32 * Math.cos(b),
+      -0.83 + 0.32 * Math.sin(b),
+      z - 1.69,
+      0.085,
+      i % 4 ? rose : cream,
+    )
+  }
+  k.cyl(x + 0.95, 1.041, z + 0.52, 0.205, 0.216, 0.166, navy, 8)
+  k.glow(x + 0.95, 1.209, z + 0.52, 0.267, 0.194, 0.267, rose)
+  k.cyl(x + 0.95, 1.337, z + 0.52, 0.135, 0.141, 0.057, cream, 8)
   k.sign(x, -0.728, z + 1.26, 2.47, 0.75, 'RESCUE', cream, rose)
   k.sign(x, -0.728, z - 1.26, 2.47, 0.75, 'LIFEGUARD', cream, rose, Math.PI)
   k.sign(x + 1.32, -0.713, z, 2.25, 0.78, '07', cream, rose, Math.PI / 2)
   k.cyl(x - 1.61, 0.62, z - 1.31, 0.038, 0.048, 3.94, cream, 7)
   k.tri([x - 1.61, 2.6, z - 1.31], [x - 1.61, 1.78, z - 1.31], [x - 3.31, 2.01, z - 1.4], gold)
   for (let i = 0; i < 3; i++) {
-    const sx = x + 2.43 + i * 0.6
-    k.ball(sx, -1.84, z + 0.63, 0.266, 1.42, 0.125, [rose, gold, aqua][i])
-    k.box(sx, -1.84, z + 0.749, 0.072, 1.54, 0.031, cream)
+    const sx = x + 2.43 + i * 0.68
+    const finish = [rose, gold, aqua][i]
+    for (let j = 0; j < 16; j++) {
+      const t = (j + 0.5) / 16
+      const size = 0.56 * (1 - Math.pow(Math.abs(2 * t - 1), 2.83)) ** 0.52
+      k.box(sx, sand + 0.086 + j * 0.167, z + 0.63, size, 0.176, 0.18, finish)
+    }
+    k.box(sx, -0.84, z + 0.63, 0.282, 0.253, 0.191, finish)
+    for (const side of directions) {
+      k.box(sx, -1.84, z + 0.63 + side * 0.106, 0.063, 1.51, 0.023, cream)
+      for (let stripe = 0; stripe < 2; stripe++)
+        k.box(sx, -1.37 + 0.169 * stripe, z + 0.63 + side * 0.105, 0.396, 0.074, 0.03, cream, 0, 0, 0.22)
+    }
+    k.ball(sx, -2.49, z + 0.63, 0.173, 0.31, 0.14, navy)
   }
 }
 
@@ -587,7 +860,7 @@ function groves(k: Kit) {
 }
 
 // Staggered rows are confined to the deeper crescents of sand.
-function parasols(k: Kit) {
+function parasols(k: Kit, crowd: { turnout: number }) {
   const groups: [number, number, string][] = [
     [-19.35, -63.2, '#6895b8'],
     [-8.2, -67.5, '#d55953'],
@@ -600,27 +873,55 @@ function parasols(k: Kit) {
     [40.5, -62.54, '#ea765a'],
     [57.31, -66.39, '#f2b153'],
   ]
-  for (const [x, center, c] of groups) {
+  for (const [index, [x, center, c]] of groups.entries()) {
     const z = center - strand(x)
     k.umbrella(x, sand, z, 1.51 + k.rnd() * 0.31, c)
     k.box(x - 0.71, sand + 0.022, z + 0.23, 0.82, 0.038, 1.68, c, 0.22)
     k.box(x - 0.58, sand + 0.045, z + 0.83, 0.82, 0.011, 0.13, cream, 0.22)
     k.cyl(x + 0.65, sand + 0.17, z + 0.35, 0.16, 0.12, 0.34, gold, 7)
+    k.motion(
+      [x, sand, z],
+      (_, p) => {
+        if (crowd.turnout < (index * 0.381 + 0.061) % 1) p.position.y = -14
+      },
+      () => visitor(k, x - 0.71, sand - 0.25, z + 0.23, index + 7, 'lounge', 0.22),
+    )
+    if (index % 2 === 0) {
+      k.motion(
+        [x, sand, z],
+        (_, p) => {
+          if (crowd.turnout < (index * 0.618 + 0.135) % 1) p.position.y = -14
+        },
+        () => visitor(k, x + 1.22, sand, z - 1.33, index + 3, 'idle', 0.51),
+      )
+    }
+    for (const u of directions) {
+      k.rod(x + 0.65 + u * 0.134, sand + 0.24, z + 0.35, x + 0.65 + u * 0.063, sand + 0.47, z + 0.35, 0.017, navy)
+      k.box(x + 0.78 + u * 0.102, sand + 0.037, z + 0.917, 0.146, 0.066, 0.301, c, -0.2)
+      k.box(x + 0.76 + u * 0.102, sand + 0.092, z + 0.857, 0.147, 0.041, 0.078, cream, -0.2)
+    }
+    k.rod(x + 0.587, sand + 0.47, z + 0.35, x + 0.713, sand + 0.47, z + 0.35, 0.02, navy)
   }
 }
 
 export function coast(k: Kit, scene: THREE.Scene) {
   garden(k)
-  holiday(k)
+  const crowd = { turnout: 1 }
+  holiday(k, crowd)
   pier(k)
-  rescue(k)
+  rescue(k, crowd)
   seaside(k)
   fountain(k)
   groves(k)
-  parasols(k)
+  parasols(k, crowd)
   tideline(k)
   beachCabins(k)
-  return ocean(scene)
+  return Object.assign(ocean(scene), {
+    attendance(hour: number, rain: number, density: number) {
+      crowd.turnout = Math.min(1, density * demandAt(hour, rain).beach)
+      return crowd.turnout
+    },
+  })
 }
 
 // The small scale of the visitors reads best with footprints and a few loose belongings.
