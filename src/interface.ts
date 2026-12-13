@@ -1,4 +1,5 @@
 import { names } from './frames'
+import githubMark from './github.svg?raw'
 import './style.css'
 
 const icons = {
@@ -55,7 +56,14 @@ const button = (id: string, i: keyof typeof icons, label: string, content = '') 
 export const byId = (id: string) => document.getElementById(id)!
 export const input = (id: string) => byId(id) as HTMLInputElement
 const symbols = ['frame', 'hotel', 'road', 'bridge', 'beach', 'city', 'palm', 'beacon'] as const
-export function toolbar() {
+const lighting = [
+  ['lightAuto', 'cycle', 'Auto'],
+  ['light0', 'sun', 'Daylight'],
+  ['light1', 'dusk', 'Sunset'],
+  ['light2', 'moon', 'Night'],
+] as const
+
+export function toolbar(daylight: (preset: number) => void) {
   byId('controls').innerHTML = `
     <div class="location cluster">
       ${button('places', 'logo', 'Choose a view', '<span id="place">Porto Rosa</span>' + icon('down'))}
@@ -84,15 +92,21 @@ export function toolbar() {
         ${button('hide', 'hide', 'Hide controls (H)', 'Hide controls')}
       </section>
     </section>
+    <div class="day cluster">
+      <button type="button" id="autoLight" aria-controls="timeOptions" aria-expanded="false"></button>
+    </div>
+    <div id="timeOptions" class="panel" role="group" aria-label="Time of day" hidden>
+      ${lighting.map(([id, glyph, label]) => button(id, glyph, label, '<span>' + label + '</span>' + icon('tick'))).join('')}
+    </div>
+    <div class="repository cluster">
+      <a id="github" href="https://github.com/FocalAgency/porto-rosa-city" target="_blank" rel="noopener noreferrer"
+         aria-label="Star Porto Rosa on GitHub" title="Star Porto Rosa on GitHub (opens in a new tab)">${githubMark}</a>
+    </div>
     <div id="progress" class="cluster" role="group" aria-label="City tour" hidden>
       ${button('playback', 'pause', 'Pause tour')}
       <input id="seek" aria-label="Tour position" type="range" min="0" max="1000" value="0">
       <button id="speed" aria-label="Tour speed, 1×">1×</button>
       ${button('end', 'close', 'End tour')}
-    </div>
-    <div class="day cluster" role="group" aria-label="Time of day">
-      ${button('autoLight', 'cycle', 'Auto day cycle', '<span>Auto</span>')}
-      ${button('light0', 'sun', 'Daylight')}${button('light1', 'dusk', 'Sunset')}${button('light2', 'moon', 'Night')}
     </div>
     <div class="cluster zoom" role="group" aria-label="Camera">
       ${button('home', 'reset', 'Reset view (R)')}<i></i>${button('in', 'plus', 'Zoom in (+)')}${button('out', 'minus', 'Zoom out (−)')}
@@ -102,7 +116,9 @@ export function toolbar() {
     <div id="hint" hidden></div>
   `
   const trigger = byId('places'),
-    menu = byId('locations')
+    menu = byId('locations'),
+    time = byId('autoLight'),
+    options = byId('timeOptions')
   trigger.setAttribute('aria-controls', 'locations')
   trigger.setAttribute('aria-expanded', 'false')
   function page(settings: boolean, focus?: string) {
@@ -111,7 +127,27 @@ export function toolbar() {
     menu.scrollTop = 0
     if (focus) byId(focus).focus({ preventScroll: true })
   }
+  function selectTime(index: number) {
+    const [, glyph, label] = lighting[index]
+    changeButton('autoLight', glyph, 'Time of day, ' + label, '<span>' + label + '</span>' + icon('down'))
+    lighting.forEach(([id], i) => byId(id).setAttribute('aria-pressed', String(i === index)))
+    daylight(index - 1)
+  }
+  selectTime(0)
+  lighting.forEach(([id], i) => {
+    byId(id).onclick = () => {
+      selectTime(i)
+      dismiss(true)
+    }
+  })
+  time.onclick = () => {
+    if (!options.hidden) return dismiss(true)
+    dismiss()
+    options.hidden = false
+    time.setAttribute('aria-expanded', 'true')
+  }
   function openViews(focusTools = false) {
+    dismiss()
     menu.hidden = false
     trigger.setAttribute('aria-expanded', 'true')
     page(false, focusTools ? 'tour' : undefined)
@@ -120,13 +156,15 @@ export function toolbar() {
   byId('options').onclick = () => page(true, 'back')
   byId('back').onclick = () => page(false, 'options')
   const closeOutside = (ev: Event) => {
-    if (!menu.hidden && !(ev.target as Element).closest('#locations,#places')) dismiss()
+    const target = ev.target as Element
+    if (!menu.hidden && !target.closest('#locations,#places')) dismiss()
+    if (!options.hidden && !target.closest('#timeOptions,#autoLight')) dismiss()
   }
   // Consume a tap that closes the menu before OrbitControls starts a new movement.
   document.addEventListener(
     'pointerdown',
     (event) => {
-      if (menu.hidden) return
+      if (menu.hidden && options.hidden) return
       if (event.target === byId('world')) {
         event.stopPropagation()
         event.preventDefault()
@@ -141,12 +179,14 @@ export function toolbar() {
   return openViews
 }
 export function dismiss(focus = false) {
-  const trigger = byId('places')
-  const menu = byId('locations')
+  const choosingTime = !byId('timeOptions').hidden
+  const menu = byId(choosingTime ? 'timeOptions' : 'locations')
   if (menu.hidden) return
+  const trigger = byId(choosingTime ? 'autoLight' : 'places')
   if (focus) trigger.focus({ preventScroll: true })
   trigger.setAttribute('aria-expanded', 'false')
   menu.hidden = true
+  if (choosingTime) return
   byId('settings').hidden = true
   byId('explore').hidden = false
 }

@@ -197,8 +197,6 @@ async function start() {
       sun = i < 0 ? sample.sun : 0
       dawn = i < 0 ? sample.dawn : 0
     }
-    for (let j = -1; j < 3; j++)
-      byId(j < 0 ? 'autoLight' : 'light' + j).setAttribute('aria-pressed', String(i === j))
     dirty = true
   }
   function zoom(step: number) {
@@ -251,16 +249,13 @@ async function start() {
       setTimeout(() => URL.revokeObjectURL(link.href), 8000)
     }, 'image/png')
   }
-  const openViews = toolbar()
+  const openViews = toolbar(daylight)
   const activity = input('activity')
   fit()
   pose(frames[0])
   place(0)
-  daylight(-1)
   setMoving(moving)
   names.forEach((_, i) => (byId('view' + i).onclick = () => choose(i)))
-  byId('autoLight').onclick = () => daylight(-1)
-  for (let i = 0; i < 3; i++) byId('light' + i).onclick = () => daylight(i)
   byId('in').onclick = () => zoom(1.26)
   byId('out').onclick = () => zoom(1 / 1.26)
   byId('home').onclick = () => choose(0)
@@ -381,7 +376,7 @@ async function start() {
     const key = e.key.toLowerCase()
     if (key === 'escape') {
       if (document.body.matches('.photo,.hidden-ui')) mode('normal')
-      else if (!byId('locations').hidden) dismiss(true)
+      else if (!byId('locations').hidden || !byId('timeOptions').hidden) dismiss(true)
       else if (tracking || tour) {
         release()
         byId('places').focus({ preventScroll: true })
@@ -389,7 +384,7 @@ async function start() {
       return
     }
     if ((e.target as Element).matches('input,select')) return
-    if (key === ' ' && (e.target as Element).matches('button')) return
+    if (key === ' ' && (e.target as Element).matches('button,a')) return
     if (key === ' ') {
       setMoving(!moving)
       e.preventDefault()

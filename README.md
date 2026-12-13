@@ -13,7 +13,7 @@ Follow the [local setup](#build-from-source), then open the address printed by V
 The progress bar tracks startup while the buildings, textures, traffic and first frame load. Click **Enter city** or press **Enter** when the button appears.
 
 - **Take a ride.** Close the top-left menu and select a yellow taxi, a boat or a gull. Drag to leave the moving view.
-- **Watch a day pass.** The automatic clock moves through daylight, sunset, night and dawn in 96 seconds. Pick a lighting preset to hold it, or select the clock to resume.
+- **Watch a day pass.** The automatic clock moves through daylight, sunset, night and dawn in 96 seconds. Open the time picker at the top right to hold a lighting preset. Reopen it and choose **Auto** to resume the cycle.
 - **Make a postcard.** Choose the camera in the city menu, frame a view and save a PNG without the interface.
 
 Street activity starts at **60%**. Adjust it from 0 to 100% in Settings. If your device prefers reduced motion, the city starts paused. Press play in the city menu to start the simulation.
