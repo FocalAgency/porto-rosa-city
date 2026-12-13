@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#fff7e4" />
+    <title>Porto Rosa · A living postcard</title>
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/src/porto-rosa.svg?inline" />
+  </head>
+  <body style="margin: 0; background: #924970">
+    <section id="entry" aria-labelledby="title">
+      <img id="cover" fetchpriority="high" src="/src/harbour.jpg" alt="" />
+      <svg id="harbour-light" aria-hidden="true" viewBox="0 0 960 540" preserveAspectRatio="xMidYMid slice"></svg>
+      <div id="welcome">
+        <h1 id="title">
+          <span class="sr">Porto Rosa</span>
+          <svg id="sunset" aria-hidden="true" viewBox="0 0 752 342">
+            <defs>
+              <linearGradient id="sun-ink" x1="0" x2="0" y1="0" y2="1">
+                <stop stop-color="#fff6a1" />
+                <stop offset=".28" stop-color="#ffbf54" />
+                <stop offset=".55" stop-color="#ff7262" />
+                <stop offset=".78" stop-color="#ff417e" />
+                <stop offset="1" stop-color="#de2875" />
+              </linearGradient>
+              <clipPath id="sun-bands">
+                <path
+                  d="M210 0H542V81H210Z M210 84H542V102H210Z M210 106H542V122H210Z M210 127H542V142H210Z M210 148H542V162H210Z M210 169H542V182H210Z M210 190H542V202H210Z M210 211H542V222H210Z M210 232H542V242H210Z M210 253H542V262H210Z M210 274H542V282H210Z"
+                />
+              </clipPath>
+              <g id="fan">
+                <path
+                  d="M0 0Q-33-41-83-9L-44-15L-48-10L-32-13L-36-9L-21-10Z M0 0Q-38-9-58 40L-37 17L-37 22L-28 12L-29 18L-14 7Z M0 0Q-30 7-15 51L-12 27L-9 32L-9 18L-6 22Z"
+                />
+                <path
+                  d="M0 0Q-6-44-51-53L-30-37L-34-37L-20-28L-25-27L-11-17Z M0 0Q4-38 46-52L24-32L29-33L16-24L20-24Z M0 0Q50-40 80 5L56-6L58-1L38-9L42-3L24-9Z M0 0Q45-14 51 51L37 25L36 32L28 15L27 22L19 10Z M0 0Q23 15 6 57L5 31L2 35L4 23L1 27Z"
+                />
+              </g>
+            </defs>
+            <g class="sun-disc">
+              <circle cx="376" cy="149" r="145" fill="url(#sun-ink)" clip-path="url(#sun-bands)" />
+            </g>
+            <g fill="#28203e">
+              <path d="M277 236Q274 148 249 83Q285 141 291 236Z M469 213Q479 136 512 80Q487 148 483 213Z" />
+              <g transform="translate(250 85) rotate(-14)"><use href="#fan" class="palm-left" /></g>
+              <g transform="translate(512 81) rotate(12) scale(.79)"><use href="#fan" class="palm-right" /></g>
+            </g>
+          </svg>
+          <svg
+            class="wordmark"
+            aria-hidden="true"
+            viewBox="0 0 752 235"
+            fill="none"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <defs>
+              <linearGradient id="titleInk" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+                <stop stop-color="#fffbe2" />
+                <stop offset=".64" stop-color="#ffedaa" />
+                <stop offset="1" stop-color="#ffba80" />
+              </linearGradient>
+              <linearGradient id="coast-light" x1="0" y1="0" x2="1" y2=".25">
+                <stop stop-color="#f93684" stop-opacity="0" />
+                <stop offset=".3" stop-color="#ff619f" />
+                <stop offset=".46" stop-color="#ffebca" />
+                <stop offset=".5" stop-color="#fff" />
+                <stop offset=".55" stop-color="#acfff3" />
+                <stop offset=".68" stop-color="#49e5db" />
+                <stop offset="1" stop-color="#5ccded" stop-opacity="0" />
+              </linearGradient>
+              <g id="type">
+                <path
+                  d="M45 91C24 66 88 20 154 35C202 47 168 112 98 108 M117 52Q93 94 60 169 M185 103C174 77 131 131 144 153S201 141 194 105Q189 85 176 105C171 120 203 128 230 101 M205 160L232 94 M226 119Q265 73 255 118 M304 58Q245 173 281 158Q303 150 319 123 M275 86L330 81 M365 103C354 77 311 131 324 153S381 141 374 105Q369 85 356 105C351 120 380 128 400 109"
+                />
+                <path
+                  d="M421 82C401 49 541 6 543 63C544 96 487 113 460 108C502 109 486 184 552 181 M490 52Q463 94 430 161 M572 103C561 77 518 131 531 153S588 141 581 105Q576 85 563 105C558 120 588 130 612 102 M594 147Q616 121 633 92C636 86 618 90 623 104C625 114 641 137 624 154Q612 165 601 155Q649 156 665 123 M704 109C697 69 644 126 655 152Q667 175 700 122 M711 98Q670 192 730 131"
+                />
+              </g>
+              <mask id="script-ink" maskUnits="userSpaceOnUse" x="0" y="0" width="752" height="235">
+                <use href="#type" stroke="white" stroke-width="19" />
+                <path fill="white" d="M52 201Q219 157 472 187L488 196Q241 174 52 208Z" />
+              </mask>
+            </defs>
+            <g transform="translate(1 15) skewY(-3)">
+              <use href="#type" stroke="#20203e" stroke-width="35" y="13" />
+              <use href="#type" stroke="#45e2da" stroke-width="30" y="12" />
+              <use href="#type" stroke="#20203e" stroke-width="34" y="7" />
+              <use href="#type" stroke="#f95065" stroke-width="29" y="7" />
+              <use href="#type" stroke="#20203e" stroke-width="27" />
+              <use href="#type" stroke="url(#titleInk)" stroke-width="19" />
+              <path fill="#20203e" d="M47 199Q221 148 478 184L503 203C331 188 188 185 52 215Z" />
+              <path fill="#ffda88" d="M52 201Q219 157 472 187L488 196Q241 174 52 208Z" />
+              <g mask="url(#script-ink)">
+                <rect class="title-sheen" x="-310" y="0" width="300" height="235" fill="url(#coast-light)" />
+              </g>
+            </g>
+          </svg>
+        </h1>
+        <div id="boarding">
+          <div id="loading">
+            <div id="loadText">
+              <span role="status" id="stage">Opening Porto Rosa</span><span id="percent">0%</span>
+            </div>
+            <progress value="0" max="100" aria-label="City loading progress"></progress>
+          </div>
+          <button id="enter" hidden>
+            Enter city
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 12h17M13 5l7 7-7 7" />
+            </svg>
+          </button>
+          <p role="alert" hidden id="problem"></p>
+          <button id="retry" hidden>Try again</button>
+        </div>
+      </div>
+      <noscript>Enable JavaScript to enter Porto Rosa.</noscript>
+    </section>
+    <canvas
+      inert
+      id="world"
+      style="display: block; width: 100vw; height: 100dvh"
+      tabindex="0"
+      aria-label="Interactive 3D city of Porto Rosa"
+    ></canvas>
+    <main id="controls" inert></main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

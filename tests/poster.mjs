@@ -1,0 +1,17 @@
+import { chromium } from 'playwright'
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] })
+const page = await browser.newPage({ viewport: { width: 1120, height: 1400 }, reducedMotion: 'reduce' })
+page.on('console', (m) => {
+  if (m.type() === 'error') console.log(m.text().slice(0, 800))
+})
+page.on('pageerror', (e) => console.log('error', e.stack))
+await page.goto((await import('node:url')).pathToFileURL('Porto Rosa.html').href)
+await page.click('#enter')
+await page.waitForSelector('body[data-ready]', { timeout: 18000 })
+await page.keyboard.press('h')
+await page.waitForTimeout(280)
+await page.screenshot({ path: 'test-output/poster.png' })
+await page.setViewportSize({ width: 1500, height: 900 })
+await page.waitForTimeout(320)
+await page.screenshot({ path: 'test-output/landscape.png' })
+await browser.close()
